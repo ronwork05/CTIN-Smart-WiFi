@@ -71,4 +71,3 @@ docker compose down
 
 - **Tuyệt đối không commit** file `.env`, secret, API key, RADIUS shared secret, token, dữ liệu PII hoặc địa chỉ MAC thật của người dùng/thiết bị cá nhân lên repository.
 - Mọi ảnh chụp, log và bằng chứng đối chiếu trước khi chia sẻ phải đi qua quy trình ẩn dữ liệu (**redaction**) tại [Planning/04-test-matrix-and-acceptance.md](./Planning/04-test-matrix-and-acceptance.md).
-- Không chỉnh sửa các tài liệu tham chiếu hiện có trong Google Drive `CTIN/` (`CTIN_SmartWiFi_V1_Kickoff_PoC.pptx`, `Wifi Marketing solution for store_sent.pdf`, `PROJECT_CONTEXT`) khi chưa có phê duyệt chính thức của PO.
