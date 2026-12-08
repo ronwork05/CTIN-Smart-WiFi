@@ -13,12 +13,12 @@ Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số 
 | :--- | :--- |
 | **Model / SKU phần cứng** | **HPE Networking Instant On Access Point AP22** *(ghi SKU/hardware revision thực tế ở Tuần 1–2 — lab-verified)* |
 | **Phiên bản Firmware** | *(Ghi phiên bản firmware thực tế trên AP22 trước khi test — lab-verified)* |
-| **Chế độ quản lý & Kiến trúc mạng** | **HPE Networking Instant On Portal** *(ghi rõ `Private Network Mode` hay `Router Mode` — lab-verified & PO-approved)* |
+| **Chế độ quản lý & Kiến trúc mạng** | **HPE Instant On Cloud Portal** *(ghi rõ `Private Network Mode` hay `Router Mode` — lab-verified & PO-approved)* |
 | **Guest SSID / Guest VLAN** | *(Tên SSID giả lập cho `proj-demo-a` / `proj-demo-b` & VLAN ID cô lập trong lab — lab-verified)* |
 | **Firewall / ACL & Walled Garden (`Allowed Domains`)** | *(Quy hoạch cô lập mạng nội bộ CTIN, chặn Guest VLAN tới DB/SSH/RADIUS `1812/1813`; danh sách `Allowed Domains` tối thiểu chỉ mở `HTTPS 443` tới Lab VM — lab-verified & PO-approved)* |
 | **Cơ chế External Captive Portal & AAA** | *(Chốt phương thức thực tế: RADIUS `UDP 1812/1813` + Accounting `Start`/`Stop` hay cơ chế browser-driven khả dụng trên firmware AP22 — lab-verified & PO-approved)* |
 | **Cấu hình Fail-Open / Bypass** | **Đã tắt (Fail-Closed — lab-verified)** |
-| **Nguồn xuất log & Đồng bộ thời gian** | *(Nguồn log Instant On Portal / AP22 và FreeRADIUS `radacct`/log; đồng bộ NTP/UTC `±5s` — lab-verified)* |
+| **Nguồn xuất log & Đồng bộ thời gian** | *(Nguồn log HPE Instant On Cloud Portal / AP22 và FreeRADIUS `radacct`/log; đồng bộ NTP/UTC `±5s` — lab-verified)* |
 | **File backup cấu hình (Rollback)** | *(Đường dẫn bản lưu cấu hình AP22/Firewall/VLAN đã ẩn bí mật)* |
 
 ### 1.2. Máy chủ PoC (Lab VM) & Thiết bị đầu cuối kiểm thử
@@ -62,7 +62,7 @@ Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số 
 ### Nhóm D — Đối chiếu log (Log Reconciliation)
 | Mã TC | Nguồn đối chiếu | Yêu cầu kiểm chứng đối chiếu | Trạng thái | Link bằng chứng |
 | :--- | :--- | :--- | :---: | :--- |
-| `TC-D01` | Portal/DB <-> Instant On Portal / AP22 | Đối chiếu tối thiểu 1 lượt thành công + 1 lượt từ chối/lỗi giữa `audit_events` / log JSON FastAPI và log Instant On Portal / AP22 khớp `client_mac_hash`/`client_mac`, `ap_mac`, `correlation_key` và mốc thời gian **UTC (`±5 giây`)**. | Pending | |
+| `TC-D01` | Portal/DB <-> HPE Instant On Cloud Portal / AP22 | Đối chiếu tối thiểu 1 lượt thành công + 1 lượt từ chối/lỗi giữa `audit_events` / log JSON FastAPI và log HPE Instant On Cloud Portal / AP22 khớp `client_mac_hash`/`client_mac`, `ap_mac`, `correlation_key` và mốc thời gian **UTC (`±5 giây`)**. | Pending | |
 | `TC-D02` | Portal/DB <-> FreeRADIUS (`UDP 1812/1813`) | *(Nếu bật RADIUS)* Đối chiếu giữa `audit_events` và log FreeRADIUS (`radacct` / log text), bắt buộc chứng minh đủ cặp bản tin **RADIUS Accounting `Start` (lúc mở mạng) và `Stop` (lúc hết hạn/ngắt kết nối)** khớp **`Acct-Session-Id`** trong ngưỡng **UTC (`±5 giây`)**. | Pending | |
 
 ### Nhóm E — Kiểm thử tự động nội bộ, Tái lập độc lập & Rollback
@@ -77,13 +77,13 @@ Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số 
 ## 3. Quy trình Đối chiếu log & Quy tắc ẩn dữ liệu (Redaction)
 
 ### 3.1. Chuẩn đối chiếu log
-1. **Đồng bộ đồng hồ:** Trước mỗi phiên test, xác nhận Lab VM chạy **`timedatectl status`** hiển thị `Time zone: Etc/UTC`, `NTP service: active`, `System clock synchronized: yes` và đối chiếu mốc thời gian với Instant On Portal / AP22 (ghi nhận rõ offset nếu giao diện web hiển thị giờ địa phương GMT+7).
-2. **Trích xuất theo `correlation_key` / `session_id`:** Xuất log JSON từ `fastapi-portal` và query từ `audit_events` theo khoảng thời gian lượt test, ghép với log xuất từ **HPE Networking Instant On Portal / AP22** và **FreeRADIUS** (`radacct` hoặc log text kèm `Acct-Session-Id` nếu bật RADIUS).
+1. **Đồng bộ đồng hồ:** Trước mỗi phiên test, xác nhận Lab VM chạy **`timedatectl status`** hiển thị `Time zone: Etc/UTC`, `NTP service: active`, `System clock synchronized: yes` và đối chiếu mốc thời gian với HPE Instant On Cloud Portal / AP22 (ghi nhận rõ offset nếu giao diện web hiển thị giờ địa phương GMT+7).
+2. **Trích xuất theo `correlation_key` / `session_id`:** Xuất log JSON từ `fastapi-portal` và query từ `audit_events` theo khoảng thời gian lượt test, ghép với log xuất từ **HPE Instant On Cloud Portal / AP22** và **FreeRADIUS** (`radacct` hoặc log text kèm `Acct-Session-Id` nếu bật RADIUS).
 3. **Lưu cặp bằng chứng:** Mỗi lượt test trong Nhóm D lưu thành 1 cặp file song song (log Portal + log Thiết bị/AAA) có đánh dấu mốc thời gian khớp nhau trong ngưỡng **`±5 giây`**.
 
 ### 3.2. Checklist ẩn dữ liệu (Redaction) trước khi đưa vào Hồ sơ bàn giao
 Tuyệt đối thực hiện kiểm tra 5 mục sau trước khi đính kèm log, file cấu hình hoặc ảnh/video cho PO:
-- [ ] Đã xóa/che toàn bộ **API key, RADIUS shared secret, mật khẩu DB, mật khẩu quản trị AP22 / Instant On Portal**.
+- [ ] Đã xóa/che toàn bộ **API key, RADIUS shared secret, mật khẩu DB, mật khẩu quản trị AP22 / HPE Instant On Cloud Portal**.
 - [ ] Đã che hoặc thay bằng giá trị giả lập các **địa chỉ IP public thật** hoặc dải IP nội bộ nhạy cảm của hạ tầng CTIN.
 - [ ] Đã che/hash địa chỉ **MAC thật** của thiết bị cá nhân dùng test (chỉ giữ 3 byte OUI hoặc mã hóa nhất quán như `CLIENT_MAC_01` để vẫn đối chiếu được giữa 2 file log).
 - [ ] Đã kiểm tra ảnh chụp màn hình / video quay demo không để lộ tab trình duyệt cá nhân, thông tin đăng nhập, hoặc số điện thoại/email cá nhân.

@@ -7,7 +7,7 @@ Tài liệu này cụ thể hóa kế hoạch nghiên cứu PoC 6–8 tuần cho
 ## 1. Điều kiện khởi động (Entry Gate — Slide 7 & 12)
 
 Đồng hồ **6–8 tuần** chỉ bắt đầu tính chính thức khi đáp ứng đủ **2 điều kiện bắt buộc**:
-1. Nhóm nghiên cứu được cấp **quyền quản trị lab** đầy đủ (VM Linux, quyền cấu hình SSID/Guest VLAN/Firewall và **HPE Networking Instant On Portal** quản lý AP22).
+1. Nhóm nghiên cứu được cấp **quyền quản trị lab** đầy đủ (VM Linux, quyền cấu hình SSID/Guest VLAN/Firewall và **HPE Instant On Cloud Portal** quản lý AP22).
 2. Có thiết bị thật **HPE Networking Instant On Access Point AP22** sẵn sàng kết nối và kiểm thử trong lab.
 
 Ngay đầu Tuần 1, nhóm phải làm rõ và trình PO chốt 5 điểm sau:
@@ -43,11 +43,11 @@ Tài liệu tham chiếu thương mại (`Wifi Marketing solution for store_sent
     * Kiểm tra hiện trạng repository (xác nhận chưa có `v0.1.0-poc`; giữ nguyên chưa khởi tạo code cho tới khi qua Review #1 / PO duyệt).
     * Thiết kế **PostgreSQL Schema mức PoC** gồm `projects`, `deployment_sites`, `portal_sessions` (vòng đời `INIT -> CONSENTED / DECLINED -> GRANT_INITIATED -> EXPIRED / ERROR`, cập nhật nguyên tử `WHERE status = 'INIT' AND expires_at > NOW()`) và `audit_events` (lót sẵn event types chuẩn cho cả đối chiếu log PoC lẫn tính `Impression / Click / CTR` ở MVP), kèm bộ seed dữ liệu giả lập cho `proj-demo-a` và `proj-demo-b`.
     * Soạn thảo và chuẩn hóa **Hợp đồng Adapter (`VendorAdapter`)** cho `hpe_instant_on` + `mock` (dev-only), tách rời hoàn toàn logic lõi Portal khỏi đặc thù từng hãng (giữ interface đủ tổng quát để sau PoC mở rộng thêm các hãng khác như Ruckus/UniFi/MikroTik mà không sửa state machine lõi).
-  * **Network:** Kiểm kê **HPE Networking Instant On Access Point AP22** (SKU/revision, firmware, chế độ quản lý trên Instant On Portal — `Private Network Mode` hay `Router Mode`), dựng topology lab (Guest SSID/VLAN riêng, DHCP/DNS, Firewall cô lập hoàn toàn mạng nội bộ/DB/RADIUS `1812/1813`, cấu hình `Allowed Domains` walled garden chỉ cho phép `HTTPS 443` tới Lab VM).
-  * **PO:** Bàn giao 2 tài liệu baseline gốc (PRD/SRS & Backlog V1.0), cấp quyền truy cập lab/Instant On Portal, duyệt bộ dữ liệu 2 dự án giả lập và chuẩn bị ký duyệt phạm vi phần cứng AP22.
+  * **Network:** Kiểm kê **HPE Networking Instant On Access Point AP22** (SKU/revision, firmware, chế độ quản lý trên HPE Instant On Cloud Portal — `Private Network Mode` hay `Router Mode`), dựng topology lab (Guest SSID/VLAN riêng, DHCP/DNS, Firewall cô lập hoàn toàn mạng nội bộ/DB/RADIUS `1812/1813`, cấu hình `Allowed Domains` walled garden chỉ cho phép `HTTPS 443` tới Lab VM).
+  * **PO:** Bàn giao 2 tài liệu baseline gốc (PRD/SRS & Backlog V1.0), cấp quyền truy cập lab/HPE Instant On Cloud Portal, duyệt bộ dữ liệu 2 dự án giả lập và chuẩn bị ký duyệt phạm vi phần cứng AP22.
 
 * **Tuần 2 — Chuẩn bị Lab VM & Xác minh thực tế AP22 (Lab Verification):**
-  * **Network + Dev:** **Xác minh thực tế trên lab AP22 (`lab-verified`)** các thông số thật: luồng External Captive Portal và phương thức AAA (RADIUS `UDP 1812/1813` + Accounting `Start`/`Stop` vs cơ chế browser-driven khả dụng trên firmware AP22), tên tham số redirect thực tế, `Allowed Domains`, thời lượng session timeout, khả năng xuất log trên Instant On Portal / AP22, và xác nhận tắt hoàn toàn mọi cấu hình *fail-open / bypass*.
+  * **Network + Dev:** **Xác minh thực tế trên lab AP22 (`lab-verified`)** các thông số thật: luồng External Captive Portal và phương thức AAA (RADIUS `UDP 1812/1813` + Accounting `Start`/`Stop` vs cơ chế browser-driven khả dụng trên firmware AP22), tên tham số redirect thực tế, `Allowed Domains`, thời lượng session timeout, khả năng xuất log trên HPE Instant On Cloud Portal / AP22, và xác nhận tắt hoàn toàn mọi cấu hình *fail-open / bypass*.
   * **Dev 1:** Xác minh điều kiện Lab VM Ubuntu (`Docker Compose`, `pytest`, đồng bộ `timedatectl status` ở `Etc/UTC` + NTP active để đối chiếu log `±5s`), phương án chứng chỉ TLS/HTTPS qua Nginx bảo đảm Captive Network Assistant (CNA) trên iOS/Android/Windows không chặn; cùng Network chốt **Ma trận kiểm thử (`Test Matrix`)**.
 
 > **Mốc Review #1 (Cuối Tuần 2 — Gate "Lab sẵn sàng & Chốt thiết kế"):**
@@ -85,7 +85,7 @@ Tài liệu tham chiếu thương mại (`Wifi Marketing solution for store_sent
 * **Tuần 5 — Chạy Ma trận `3/3` OS trên AP22 thật & Gom bằng chứng:**
   * **Dev 1 / Dev 2 + Network:**
     * Thực thi trọn vẹn **Test Matrix** trên **HPE Networking Instant On Access Point AP22 thật** với đủ **3/3 OS (iOS, Android, Windows)**; ghi đầy đủ thông số môi trường thực tế (`lab-verified`: model/SKU AP22, firmware, chế độ quản lý, phiên bản OS).
-    * Thực hiện **Đối chiếu log (Log Reconciliation)** cho mọi ca kiểm thử giữa Portal/PostgreSQL và log Instant On Portal / AP22 / FreeRADIUS (khớp theo `session_id`, `client_mac_hash`/`client_mac`, `ap_mac`, `timestamp_utc` trong ngưỡng **`±5s`**, cộng thêm **`Acct-Session-Id`** nếu bật RADIUS Accounting).
+    * Thực hiện **Đối chiếu log (Log Reconciliation)** cho mọi ca kiểm thử giữa Portal/PostgreSQL và log HPE Instant On Cloud Portal / AP22 / FreeRADIUS (khớp theo `session_id`, `client_mac_hash`/`client_mac`, `ap_mac`, `timestamp_utc` trong ngưỡng **`±5s`**, cộng thêm **`Acct-Session-Id`** nếu bật RADIUS Accounting).
     * Xử lý dứt điểm các lỗi tương thích CNA/TLS/redirect trên từng OS; chạy quy trình **ẩn dữ liệu nhạy cảm (redaction)** trên toàn bộ log và ảnh/video bằng chứng.
     * Tổng hợp **Ma trận hỗ trợ & Giới hạn Adapter `hpe_instant_on`** và **Danh sách lỗi tồn đọng**.
 
@@ -108,7 +108,7 @@ Tài liệu tham chiếu thương mại (`Wifi Marketing solution for store_sent
 ### Chặng 4 (Tuần 7–8): Quỹ dự phòng có kiểm soát (Slide 9)
 
 Chỉ kích hoạt Tuần 7–8 khi xảy ra một trong các tình huống sau và **phải được PO phê duyệt lại phạm vi + mốc cập nhật**:
-- Chậm bàn giao phần cứng **AP22**, quyền **Instant On Portal** hoặc quyền quản trị lab từ đối tác/nội bộ.
+- Chậm bàn giao phần cứng **AP22**, quyền **HPE Instant On Cloud Portal** hoặc quyền quản trị lab từ đối tác/nội bộ.
 - Phải điều chỉnh hoặc chuyển đổi phương thức AAA / **RADIUS Accounting** trên **AP22** giữa chừng kéo theo dựng lại cấu hình và chạy lại kiểm thử đối chiếu log.
 - Lỗi tương thích thiết bị đầu cuối / CNA / firmware buộc phải nâng cấp firmware AP22 hoặc tái thiết kế luồng redirect và chạy lại toàn bộ ma trận `3/3` OS.
 

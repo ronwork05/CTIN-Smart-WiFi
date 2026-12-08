@@ -113,7 +113,7 @@ sequenceDiagram
    - Ngữ cảnh `(project_id, site_id, vendor)` **phải được resolve phía server** từ bảng ánh xạ `deployment_sites` trong PostgreSQL dựa trên định danh AP/SSID/entry point đã đăng ký trước.
    - Đích cấp quyền (như URL đích cấp quyền/xác thực của **HPE Networking Instant On AP22** hoặc adapter đã đăng ký) **phải vượt qua whitelist host/scheme** (`https` + `allowed_grant_hosts`) trong cấu hình để chống lỗ hổng **Open Redirect**.
    - Ngay ở lần tải trang đầu tiên (`GET /portal`), server lưu toàn bộ ngữ cảnh đã xác thực vào PostgreSQL dưới một **`session_token` ngẫu nhiên** (opaque token, chỉ dùng 1 lần, login TTL ngắn ví dụ 5 phút). Khi khách bấm nút, client chỉ gửi lại `session_token`, còn FastAPI đọc toàn bộ ngữ cảnh từ DB.
-2. **Xác nhận mở mạng thực tế:** FastAPI ghi `GRANT_INITIATED` khi phát lệnh/hành động cấp quyền cho khách, nhưng chỉ khẳng định cấp quyền thành công sau khi đối chiếu với log thiết bị mạng (Instant On Portal / AP22) hoặc bản tin **RADIUS Accounting `Start`** (`Acct-Session-Id`).
+2. **Xác nhận mở mạng thực tế:** FastAPI ghi `GRANT_INITIATED` khi phát lệnh/hành động cấp quyền cho khách, nhưng chỉ khẳng định cấp quyền thành công sau khi đối chiếu với log thiết bị mạng (HPE Instant On Cloud Portal / AP22) hoặc bản tin **RADIUS Accounting `Start`** (`Acct-Session-Id`).
 3. **Xử lý hết hạn phiên mạng (Network Session Expiry):** Khi hết thời gian sử dụng Internet đã cấp (ví dụ 15–30 phút trong lab), **AP22** chủ động thu hồi quyền và đưa khách về trạng thái pre-auth (chặn Internet, buộc mở lại trang chào cho phiên mới; kèm bản tin **RADIUS Accounting `Stop`** nếu bật RADIUS).
 
 ---
