@@ -1,29 +1,31 @@
 # Ma trận kiểm thử, Đối chiếu log & Tiêu chí nghiệm thu PoC — CTIN Smart WiFi V1.0
 
-Tài liệu này định nghĩa bộ tiêu chuẩn kiểm chứng thực nghiệm trên lab dựa trên Slide 6, 7, 10 và 11 (`CTIN_SmartWiFi_V1_Kickoff_PoC.pptx`) cùng quy tắc ẩn dữ liệu trước khi đóng gói bằng chứng.
+Tài liệu này định nghĩa bộ tiêu chuẩn kiểm chứng thực nghiệm trên lab **HPE Networking Instant On Access Point AP22** dựa trên `CTIN_SmartWiFi_V1_Kickoff_PoC.pptx` (Slide 6, 7, 10 và 11) cùng quy tắc đối chiếu log `UTC ±5s` và ẩn dữ liệu trước khi đóng gói bằng chứng.
 
 ---
 
-## 1. Mẫu Inventory Môi trường Lab (Bắt buộc ghi nhận trước khi test)
+## 1. Mẫu Inventory Môi trường Lab (Bắt buộc xác minh thực tế & ghi nhận trước khi test)
 
-Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số môi trường dưới đây (Slide 7 & 10):
+Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số môi trường dưới đây (Slide 7 & 10). Các thông số phần cứng/mạng của AP22 được ghi theo **kết quả xác minh thực tế trên lab (`lab-verified`) và phê duyệt của PO (`PO-approved`)**, không tự suy diễn trước:
 
 ### 1.1. Thiết bị mạng & Nền tảng điều khiển
-| Hạng mục | Cisco Meraki MR Lab | HPE Aruba Central AOS 10 Lab |
-| :--- | :--- | :--- |
-| **Model AP** | *(Điền ở Tuần 1–2)* | *(Điền ở Tuần 1–2)* |
-| **Firmware / OS thiết bị** | *(Điền ở Tuần 1–2)* | *(Điền ở Tuần 1–2)* |
-| **Chế độ quản lý & License** | Meraki Cloud Dashboard *(ghi loại license)* | Aruba Central AOS 10 *(ghi loại license)* |
-| **Guest SSID / Guest VLAN** | *(Tên SSID giả lập / VLAN ID lab)* | *(Tên SSID giả lập / VLAN ID lab)* |
-| **Cơ chế Portal / AAA** | EXCAP Click-through | External Captive Portal *(Auth Text / RADIUS)* |
-| **Cấu hình Fail-Open / Bypass** | **Đã tắt (Fail-Closed)** | **Đã tắt (Fail-Closed)** |
-| **File backup cấu hình (Rollback)** | *(Đường dẫn bản lưu đã ẩn bí mật)* | *(Đường dẫn bản lưu đã ẩn bí mật)* |
+| Hạng mục | HPE Networking Instant On Access Point AP22 Lab (`hpe_instant_on`) |
+| :--- | :--- |
+| **Model / SKU phần cứng** | **HPE Networking Instant On Access Point AP22** *(ghi SKU/hardware revision thực tế ở Tuần 1–2 — lab-verified)* |
+| **Phiên bản Firmware** | *(Ghi phiên bản firmware thực tế trên AP22 trước khi test — lab-verified)* |
+| **Chế độ quản lý & Kiến trúc mạng** | **HPE Networking Instant On Portal** *(ghi rõ `Private Network Mode` hay `Router Mode` — lab-verified & PO-approved)* |
+| **Guest SSID / Guest VLAN** | *(Tên SSID giả lập cho `proj-demo-a` / `proj-demo-b` & VLAN ID cô lập trong lab — lab-verified)* |
+| **Firewall / ACL & Walled Garden (`Allowed Domains`)** | *(Quy hoạch cô lập mạng nội bộ CTIN, chặn Guest VLAN tới DB/SSH/RADIUS `1812/1813`; danh sách `Allowed Domains` tối thiểu chỉ mở `HTTPS 443` tới Lab VM — lab-verified & PO-approved)* |
+| **Cơ chế External Captive Portal & AAA** | *(Chốt phương thức thực tế: RADIUS `UDP 1812/1813` + Accounting `Start`/`Stop` hay cơ chế browser-driven khả dụng trên firmware AP22 — lab-verified & PO-approved)* |
+| **Cấu hình Fail-Open / Bypass** | **Đã tắt (Fail-Closed — lab-verified)** |
+| **Nguồn xuất log & Đồng bộ thời gian** | *(Nguồn log Instant On Portal / AP22 và FreeRADIUS `radacct`/log; đồng bộ NTP/UTC `±5s` — lab-verified)* |
+| **File backup cấu hình (Rollback)** | *(Đường dẫn bản lưu cấu hình AP22/Firewall/VLAN đã ẩn bí mật)* |
 
 ### 1.2. Máy chủ PoC (Lab VM) & Thiết bị đầu cuối kiểm thử
 | Thành phần | Thông số cần ghi nhận thực tế |
 | :--- | :--- |
-| **Lab VM** | OS Linux distro/version, CPU/RAM/Disk, Docker & Docker Compose version, đồng bộ NTP/UTC |
-| **Stack phần mềm** | Nginx version + cấu hình TLS (CA/Domain), FastAPI + Python version, PostgreSQL version, FreeRADIUS (nếu bật) |
+| **Lab VM** | OS Linux distro/version, CPU/RAM/Disk, Docker & Docker Compose version, `timedatectl status` (`Time zone: Etc/UTC`, `NTP service: active`, `System clock synchronized: yes`) |
+| **Stack phần mềm** | Nginx version + cấu hình TLS (CA/Domain), FastAPI + Python version, PostgreSQL version (Docker private network), FreeRADIUS (nếu bật `--profile radius`) |
 | **Thiết bị iOS test** | Model máy + phiên bản iOS *(ví dụ iOS 17/18)* |
 | **Thiết bị Android test** | Hãng/Model máy + phiên bản Android *(ví dụ Android 14/15)* |
 | **Thiết bị Windows test** | Phiên bản Windows *(ví dụ Windows 11)* + trình duyệt kiểm thử |
@@ -32,60 +34,56 @@ Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số 
 
 ## 2. Ma trận Kiểm thử chi tiết (Test Matrix)
 
-### Nhóm A — Luồng thành công đa hãng & đa hệ điều hành (Gate đa hãng 3/3 OS × 2 hãng)
-*Yêu cầu bắt buộc: Cả 6 ca `TC-A01` đến `TC-A06` phải đạt **PASS** trên **thiết bị thật**.*
+### Nhóm A — Luồng thành công trên phần cứng thật × 3 hệ điều hành (Gate `3/3` OS trên AP22)
+*Yêu cầu bắt buộc: Cả 3 ca `TC-A01` đến `TC-A03` phải đạt **PASS** trên **HPE Networking Instant On Access Point AP22 thật**. (`mock` adapter chỉ phục vụ phát triển & kiểm thử tự động nội bộ, **không tính** vào Gate nghiệm thu phần cứng).*
 
-| Mã TC | Hãng thật | Hệ điều hành | Kịch bản kiểm thử | Kết quả kỳ vọng | Trạng thái | Link bằng chứng |
+| Mã TC | Thiết bị thật | Hệ điều hành | Kịch bản kiểm thử | Kết quả kỳ vọng | Trạng thái | Link bằng chứng |
 | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
-| `TC-A01` | Meraki MR | iOS | Nối SSID khách -> CNA/trình duyệt tự mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu khớp | Pending | |
-| `TC-A02` | Meraki MR | Android | Nối SSID khách -> mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu khớp | Pending | |
-| `TC-A03` | Meraki MR | Windows | Nối SSID khách -> mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu khớp | Pending | |
-| `TC-A04` | Aruba AOS 10 | iOS | Nối SSID khách -> CNA/trình duyệt mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu khớp | Pending | |
-| `TC-A05` | Aruba AOS 10 | Android | Nối SSID khách -> mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu khớp | Pending | |
-| `TC-A06` | Aruba AOS 10 | Windows | Nối SSID khách -> mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu khớp | Pending | |
+| `TC-A01` | Instant On AP22 | iOS | Nối SSID khách -> CNA/trình duyệt tự mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu UTC `±5s` khớp | Pending | |
+| `TC-A02` | Instant On AP22 | Android | Nối SSID khách -> mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu UTC `±5s` khớp | Pending | |
+| `TC-A03` | Instant On AP22 | Windows | Nối SSID khách -> mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu UTC `±5s` khớp | Pending | |
 
-### Nhóm B — Multi-project / 2 cấu hình dự án giả lập
-| Mã TC | Hãng | Ngữ cảnh test | Kịch bản kiểm thử | Kết quả kỳ vọng | Trạng thái | Link bằng chứng |
+### Nhóm B — Multi-project / 2 cấu hình dự án giả lập (trên Instant On AP22 thật)
+| Mã TC | Thiết bị | Ngữ cảnh test | Kịch bản kiểm thử | Kết quả kỳ vọng | Trạng thái | Link bằng chứng |
 | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
-| `TC-B01` | Meraki MR | `proj-demo-a` (`site-a-lab-01`) | Kết nối vào AP/SSID ánh xạ Dự án Demo A | Trang chào hiển thị đúng tiêu đề, nội quy & giao diện Dự án A; DB ghi `project_id=proj-demo-a` | Pending | |
-| `TC-B02` | Meraki MR | `proj-demo-b` (`site-b-lab-02`) | Kết nối vào AP/SSID ánh xạ Dự án Demo B | Trang chào hiển thị đúng nội dung Dự án B; không lẫn nội dung Dự án A | Pending | |
-| `TC-B03` | Aruba AOS 10 | `proj-demo-a` (`site-a-lab-01`) | Kết nối vào điểm lab ánh xạ Dự án Demo A | Trang chào hiển thị đúng Dự án A; DB ghi đúng ngữ cảnh `site-a-lab-01` | Pending | |
-| `TC-B04` | Aruba AOS 10 | `proj-demo-b` (`site-b-lab-02`) | Kết nối vào điểm lab ánh xạ Dự án Demo B | Trang chào hiển thị đúng Dự án B; không lẫn nội dung Dự án A | Pending | |
+| `TC-B01` | Instant On AP22 | `proj-demo-a` (`site-a-lab-01`) | Kết nối vào điểm lab/SSID ánh xạ Dự án Demo A | Trang chào hiển thị đúng tiêu đề, nội quy & giao diện Dự án A; DB ghi `project_id=proj-demo-a`, `site_id=site-a-lab-01` | Pending | |
+| `TC-B02` | Instant On AP22 | `proj-demo-b` (`site-b-lab-02`) | Kết nối vào điểm lab/SSID ánh xạ Dự án Demo B | Trang chào hiển thị đúng nội dung Dự án B; không lẫn nội dung Dự án A; DB ghi đúng ngữ cảnh `site-b-lab-02` | Pending | |
 
-### Nhóm C — Kiểm soát truy cập, Fail-Closed & Cô lập mạng nội bộ (Chạy trên cả 2 hãng)
+### Nhóm C — Kiểm soát truy cập, Fail-Closed & Cô lập mạng nội bộ (trên Instant On AP22 thật)
 | Mã TC | Tình huống kiểm thử | Thao tác chi tiết | Kết quả kỳ vọng (Bắt buộc Fail-Closed) | Trạng thái | Link bằng chứng |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| `TC-C01` | **Khách bấm Từ chối** | Mở trang chào -> bấm **Từ chối** -> thử truy cập website ngoài | Thiết bị vẫn bị **chặn Internet**; Portal ghi `DECLINED` + hướng dẫn thử lại | Pending | |
-| `TC-C02` | **Hết hạn phiên đăng nhập Portal** | Mở trang chào -> chờ quá `login_ttl_seconds` -> bấm **Đồng ý** | Portal từ chối, ghi `EXPIRED`, yêu cầu tải lại phiên mới; khách vẫn bị chặn Internet | Pending | |
-| `TC-C03` | **Hết hạn phiên mạng trên AP** | Khách đã ra được Internet -> chờ hết session timeout của AP | AP/Gateway tự ngắt Internet, đưa khách về pre-auth; mở trình duyệt bị đẩy lại trang chào | Pending | |
-| `TC-C04` | **Request sai / Tamper URL / Open Redirect / Replay** | Sửa `project_id` hoặc đổi `base_grant_url` sang `https://evil.example`, hoặc replay `session_token` đã dùng | FastAPI từ chối (`ERROR`), không redirect ra host lạ; Internet tiếp tục bị chặn | Pending | |
-| `TC-C05` | **Portal / PostgreSQL / RADIUS lỗi** | Tạm dừng container `fastapi-portal` hoặc `postgres` (hoặc `freeradius`) -> khách mới nối WiFi | Khách mới **không tự lọt ra Internet** (tắt fail-open được chứng minh); sau khi bật lại container hệ thống phục hồi bình thường | Pending | |
-| `TC-C06` | **Cô lập mạng nội bộ (trước & sau cấp quyền)** | Từ máy khách (cả trước và sau khi bấm Đồng ý), ping/curl tới IP quản trị AP, IP nội bộ CTIN, DB port, SSH VM | Toàn bộ lưu lượng tới mạng nội bộ & cổng quản trị đều bị Firewall/VLAN **chặn hoàn toàn** | Pending | |
+| `TC-C01` | **Khách bấm Từ chối** | Mở trang chào -> bấm **Từ chối** -> thử truy cập website ngoài | Thiết bị vẫn bị **chặn Internet**; Portal ghi `DECLINED` + hướng dẫn thử lại, không phát hành động cấp quyền | Pending | |
+| `TC-C02` | **Hết hạn phiên đăng nhập Portal** | Mở trang chào -> chờ quá `login_ttl_seconds` -> bấm **Đồng ý** | Portal từ chối, cập nhật nguyên tử không khớp (`INIT` + `expires_at > NOW()`), ghi `EXPIRED`, yêu cầu tải lại phiên mới; khách vẫn bị chặn Internet | Pending | |
+| `TC-C03` | **Hết hạn phiên mạng trên AP22** | Khách đã ra được Internet -> chờ hết session timeout trên AP22 | AP22 tự ngắt Internet, đưa khách về pre-auth; mở trình duyệt bị đẩy lại trang chào (và phát RADIUS Accounting `Stop` nếu bật RADIUS) | Pending | |
+| `TC-C04` | **Request sai / Tamper URL / Open Redirect / Replay** | Sửa `project_id` hoặc đổi tham số đích cấp quyền (grant URL) sang `http://...` hoặc `https://evil.example`, hoặc replay `session_token` đã dùng | FastAPI từ chối an toàn (`400`/`403`), ghi `ERROR`/`EXPIRED`, tuyệt đối không redirect ra host lạ; Internet tiếp tục bị chặn | Pending | |
+| `TC-C05` | **Portal / PostgreSQL / RADIUS lỗi** | Tạm dừng container `fastapi-portal` hoặc `postgres` (hoặc `freeradius`) -> khách mới nối WiFi | Portal trả `503` (nếu còn Nginx/FastAPI) và **không tự lọt ra Internet** (tắt fail-open được chứng minh); sau khi bật lại container hệ thống phục hồi bình thường | Pending | |
+| `TC-C06` | **Cô lập mạng nội bộ (trước & sau cấp quyền)** | Từ máy khách Guest VLAN (cả trước và sau khi bấm Đồng ý), ping/curl/kết nối tới IP quản trị AP22, IP nội bộ CTIN, PostgreSQL port, SSH VM, và cổng RADIUS `UDP 1812/1813` | Toàn bộ lưu lượng tới mạng nội bộ, cổng quản trị, DB và RADIUS `1812/1813` đều bị Firewall/Guest VLAN **chặn hoàn toàn** | Pending | |
 
 ### Nhóm D — Đối chiếu log (Log Reconciliation)
-| Mã TC | Hãng | Yêu cầu kiểm chứng đối chiếu | Trạng thái | Link bằng chứng |
+| Mã TC | Nguồn đối chiếu | Yêu cầu kiểm chứng đối chiếu | Trạng thái | Link bằng chứng |
 | :--- | :--- | :--- | :---: | :--- |
-| `TC-D01` | Meraki MR | Đối chiếu tối thiểu 1 lượt thành công + 1 lượt từ chối/lỗi giữa `audit_events` (PostgreSQL) và Meraki Dashboard Event Log khớp `client_mac`, `ap_mac` và mốc thời gian UTC (±5 giây). | Pending | |
-| `TC-D02` | Aruba AOS 10 | Đối chiếu giữa `audit_events` và log Aruba Central / AP. Nếu dùng RADIUS: bắt buộc chứng minh đủ cặp gói tin **RADIUS Accounting `Start` (lúc mở mạng) và `Stop` (lúc hết hạn/ngắt kết nối)** kèm `Acct-Session-Id`. | Pending | |
+| `TC-D01` | Portal/DB <-> Instant On Portal / AP22 | Đối chiếu tối thiểu 1 lượt thành công + 1 lượt từ chối/lỗi giữa `audit_events` / log JSON FastAPI và log Instant On Portal / AP22 khớp `client_mac_hash`/`client_mac`, `ap_mac`, `correlation_key` và mốc thời gian **UTC (`±5 giây`)**. | Pending | |
+| `TC-D02` | Portal/DB <-> FreeRADIUS (`UDP 1812/1813`) | *(Nếu bật RADIUS)* Đối chiếu giữa `audit_events` và log FreeRADIUS (`radacct` / log text), bắt buộc chứng minh đủ cặp bản tin **RADIUS Accounting `Start` (lúc mở mạng) và `Stop` (lúc hết hạn/ngắt kết nối)** khớp **`Acct-Session-Id`** trong ngưỡng **UTC (`±5 giây`)**. | Pending | |
 
-### Nhóm E — Tái lập độc lập & Rollback
+### Nhóm E — Kiểm thử tự động nội bộ, Tái lập độc lập & Rollback
 | Mã TC | Tình huống kiểm thử | Tiêu chuẩn đạt | Trạng thái | Link bằng chứng |
 | :--- | :--- | :--- | :---: | :--- |
-| `TC-E01` | **Dựng lại độc lập theo `README.md`** | Một thành viên **không phải người viết chính** clone tag PoC lên VM sạch, làm theo đúng `README.md` (dựng, nạp seed giả lập, test/demo, dừng lab) thành công không cần hỗ trợ miệng. | Pending | |
-| `TC-E02` | **Rollback cấu hình lab** | Khôi phục cấu hình AP/Firewall về bản trước PoC theo tài liệu rollback của Network trong thời gian kiểm soát. | Pending | |
+| `TC-E01` | **Dựng lại độc lập theo `README.md`** | Một thành viên **không phải người viết chính** clone tag PoC lên Ubuntu VM sạch, làm theo đúng `README.md` (`docker compose up/down`, kiểm tra `timedatectl status` `Etc/UTC` + NTP, nạp seed giả lập, test/demo, dừng lab) thành công không cần hỗ trợ miệng. | Pending | |
+| `TC-E02` | **Kiểm thử tự động `pytest` (`mock` & state machine)** | Chạy `pytest` pass 100% các test case state machine (`INIT -> CONSENTED/DECLINED/EXPIRED/ERROR`), chống Open Redirect (`https` + `allowed_grant_hosts`), Fail-Closed (`400/403/503`) và `mock` adapter *(chỉ kiểm chứng phần mềm, không thay thế Gate `TC-A01..A03`)*. | Pending | |
+| `TC-E03` | **Rollback cấu hình lab** | Khôi phục cấu hình AP22/Firewall/Guest VLAN về bản trước PoC theo tài liệu rollback của Network trong thời gian kiểm soát. | Pending | |
 
 ---
 
 ## 3. Quy trình Đối chiếu log & Quy tắc ẩn dữ liệu (Redaction)
 
 ### 3.1. Chuẩn đối chiếu log
-1. **Đồng bộ đồng hồ:** Trước mỗi phiên test, xác nhận cả Lab VM (`timedatectl status`) và thiết bị mạng đều đồng bộ NTP theo **UTC** (hoặc ghi nhận rõ offset nếu Dashboard hiển thị giờ địa phương GMT+7).
-2. **Trích xuất theo `correlation_key` / `session_id`:** Xuất log JSON từ `fastapi-portal` và query từ `audit_events` theo khoảng thời gian lượt test, ghép với log xuất từ Meraki Dashboard / Aruba Central / FreeRADIUS (`radacct` hoặc log text).
-3. **Lưu cặp bằng chứng:** Mỗi lượt test trong Nhóm D lưu thành 1 cặp file song song (log Portal + log Thiết bị/AAA) có đánh dấu mốc thời gian khớp nhau.
+1. **Đồng bộ đồng hồ:** Trước mỗi phiên test, xác nhận Lab VM chạy **`timedatectl status`** hiển thị `Time zone: Etc/UTC`, `NTP service: active`, `System clock synchronized: yes` và đối chiếu mốc thời gian với Instant On Portal / AP22 (ghi nhận rõ offset nếu giao diện web hiển thị giờ địa phương GMT+7).
+2. **Trích xuất theo `correlation_key` / `session_id`:** Xuất log JSON từ `fastapi-portal` và query từ `audit_events` theo khoảng thời gian lượt test, ghép với log xuất từ **HPE Networking Instant On Portal / AP22** và **FreeRADIUS** (`radacct` hoặc log text kèm `Acct-Session-Id` nếu bật RADIUS).
+3. **Lưu cặp bằng chứng:** Mỗi lượt test trong Nhóm D lưu thành 1 cặp file song song (log Portal + log Thiết bị/AAA) có đánh dấu mốc thời gian khớp nhau trong ngưỡng **`±5 giây`**.
 
 ### 3.2. Checklist ẩn dữ liệu (Redaction) trước khi đưa vào Hồ sơ bàn giao
 Tuyệt đối thực hiện kiểm tra 5 mục sau trước khi đính kèm log, file cấu hình hoặc ảnh/video cho PO:
-- [ ] Đã xóa/che toàn bộ **API key, RADIUS shared secret, mật khẩu DB, mật khẩu quản trị AP/Central**.
+- [ ] Đã xóa/che toàn bộ **API key, RADIUS shared secret, mật khẩu DB, mật khẩu quản trị AP22 / Instant On Portal**.
 - [ ] Đã che hoặc thay bằng giá trị giả lập các **địa chỉ IP public thật** hoặc dải IP nội bộ nhạy cảm của hạ tầng CTIN.
 - [ ] Đã che/hash địa chỉ **MAC thật** của thiết bị cá nhân dùng test (chỉ giữ 3 byte OUI hoặc mã hóa nhất quán như `CLIENT_MAC_01` để vẫn đối chiếu được giữa 2 file log).
 - [ ] Đã kiểm tra ảnh chụp màn hình / video quay demo không để lộ tab trình duyệt cá nhân, thông tin đăng nhập, hoặc số điện thoại/email cá nhân.
@@ -97,8 +95,8 @@ Tuyệt đối thực hiện kiểm tra 5 mục sau trước khi đính kèm log
 
 | Hạng mục nghiệm thu | Điều kiện đạt chuẩn | Đạt / Chưa đạt | Ghi chú PO |
 | :--- | :--- | :---: | :--- |
-| **1. Gate đa hãng — Luồng thành công** | Meraki MR (3/3 OS: iOS, Android, Windows) **VÀ** Aruba AOS 10 (3/3 OS: iOS, Android, Windows) đều mở portal và vào Internet thành công. | [ ] | |
-| **2. Kiểm soát truy cập (Fail-Closed & Isolation)** | Từ chối, hết hạn phiên, request sai, lỗi Portal/DB/AAA giữ chặn Internet; mạng nội bộ cô lập hoàn toàn trên cả 2 hãng. | [ ] | |
-| **3. Multi-project & Đối chiếu log** | 2 dự án giả lập trả đúng trang chào; mọi ca test chính có bằng chứng đối chiếu log Portal <-> Thiết bị/AAA đã redaction. | [ ] | |
-| **4. Bản chạy tái lập & Hồ sơ bàn giao** | Đủ 4 bộ hồ sơ bàn giao (Bản chạy + tag PoC, Hồ sơ tích hợp, Bộ bằng chứng, Báo cáo PO gồm Threat Model & Đề xuất MVP); người khác dựng lại & demo thành công theo `README.md`. | [ ] | |
+| **1. Gate phần cứng thật — Luồng thành công** | **HPE Networking Instant On Access Point AP22** thật đạt đủ **3/3 OS (iOS, Android, Windows)** mở đúng portal và vào Internet thành công sau khi đồng ý (*`mock` không tính vào Gate*). | [ ] | |
+| **2. Kiểm soát truy cập (Fail-Closed & Isolation)** | Từ chối, hết hạn phiên, request sai/tamper/replay, lỗi Portal/DB/RADIUS giữ chặn Internet (`400/403/503`, không redirect); mạng nội bộ CTIN, PostgreSQL và RADIUS `1812/1813` cô lập hoàn toàn khỏi Guest VLAN. | [ ] | |
+| **3. Multi-project & Đối chiếu log** | 2 dự án giả lập (`proj-demo-a`, `proj-demo-b`) trả đúng trang chào; mọi ca test chính có bằng chứng đối chiếu log Portal <-> AP22 / RADIUS (`UTC ±5s`, kèm `Acct-Session-Id` nếu dùng RADIUS) đã redaction. | [ ] | |
+| **4. Bản chạy tái lập & Hồ sơ bàn giao** | Đủ 4 bộ hồ sơ bàn giao (Bản chạy + tag PoC, Hồ sơ tích hợp AP22, Bộ bằng chứng, Báo cáo PO gồm Threat Model & Đề xuất MVP); `pytest` & `docker compose up/down` pass; người khác dựng lại & demo thành công theo `README.md`. | [ ] | |
 | **Kết luận nghiệm thu PoC** | **[ ] ĐẠT NGHIỆM THU PoC** / **[ ] CẦN BỔ SUNG** | | Chữ ký / Ngày duyệt: |

@@ -1,15 +1,15 @@
 # Hợp đồng tích hợp thiết bị (`Adapter Contract`) — CTIN Smart WiFi V1.0
 
-Tài liệu này quy định giao diện chuẩn hóa giữa **lõi FastAPI Portal** và từng **Vendor Adapter** (`meraki`, `aruba`, `mock`), bảo đảm phần lõi hoàn toàn độc lập với cơ chế captive portal/AAA riêng của từng hãng mạng.
+Tài liệu này quy định giao diện chuẩn hóa giữa **lõi FastAPI Portal** và tầng **Vendor Adapter** (`hpe_instant_on` cho **HPE Networking Instant On Access Point AP22** và `mock` chỉ phục vụ phát triển/kiểm thử cục bộ), bảo đảm phần lõi hoàn toàn độc lập với cơ chế captive portal/AAA riêng của từng dòng thiết bị mạng.
 
 ---
 
 ## 1. Mục tiêu thiết kế & Nguyên tắc tách rời
 
-1. **Không rẽ nhánh theo hãng trong tầng nghiệp vụ lõi:** Các endpoint của FastAPI (`GET /portal`, `POST /portal/decision`) chỉ làm việc thông qua một giao diện thống nhất (`VendorAdapter`), tuyệt đối không chứa logic `if vendor == "meraki" ... elif vendor == "aruba" ...`.
+1. **Không rẽ nhánh theo hãng trong tầng nghiệp vụ lõi:** Các endpoint của FastAPI (`GET /portal`, `POST /portal/decision`) chỉ làm việc thông qua một giao diện thống nhất (`VendorAdapter`), tuyệt đối không chứa logic `if vendor == "hpe_instant_on" ... elif vendor == "mock" ...`.
 2. **Tách bạch hai kiểu thực thi của thiết bị mạng:**
-   - **Browser-driven Grant (Chuyển hướng qua trình duyệt):** Portal trả về `HTTP 302 Redirect` hoặc trang HTML tự động submit (`HTML Form POST`) để chính trình duyệt thiết bị khách gửi thông tin cấp quyền tới AP/Gateway (ví dụ Meraki EXCAP Click-through hoặc Aruba External Captive Portal).
-   - **Backend/AAA-driven Grant (Xác thực qua RADIUS):** Adapter hoặc dịch vụ RADIUS đồng hành kiểm tra trạng thái phiên trong PostgreSQL và trả `Access-Accept` (kèm ghi nhận `Accounting Start/Stop`).
+   - **Browser-driven Grant (Chuyển hướng qua trình duyệt):** Portal trả về `HTTP 302 Redirect` (`HTTP_REDIRECT`) hoặc trang HTML tự động submit (`HTML_FORM_POST`) để chính trình duyệt thiết bị khách gửi thông tin cấp quyền tới AP/Gateway.
+   - **Backend/AAA-driven Grant (Xác thực qua RADIUS):** Adapter hoặc dịch vụ `FreeRADIUS` đồng hành (`UDP 1812/1813`) kiểm tra trạng thái phiên trong PostgreSQL và trả `Access-Accept` (kèm ghi nhận **RADIUS Accounting `Start`/`Stop`** với `Acct-Session-Id`).
 3. **Sẵn sàng mở rộng đa hãng cho giai đoạn sau PoC:** Dựa trên danh mục thiết bị mục tiêu tại `Wifi Marketing solution for store_sent.pdf` (trang 25), hợp đồng được thiết kế đủ tổng quát để sau PoC có thể cắm thêm adapter cho **Ruckus, Ubiquiti (UniFi), MikroTik, TP-Link, Meganet, Zebra** (cả mô hình controller tập trung lẫn phân tán trên từng AP) mà không sửa đổi state machine lõi.
 
 ---
@@ -30,11 +30,11 @@ ActionType = Literal["HTTP_REDIRECT", "HTML_FORM_POST", "RADIUS_AUTH"]
 class EntryContext:
     """Ngữ cảnh chuẩn hóa được bóc tách từ request ban đầu của AP."""
     vendor: str
-    ap_identifier: str               # node_mac / apname / essid / site_hint từ AP
+    ap_identifier: str               # định danh AP/site/SSID do thiết bị mạng truyền sang
     client_mac: str | None           # MAC thiết bị khách (nếu hãng truyền sang)
     client_ip: str | None            # IP khách trong Guest VLAN (nếu có)
     ssid: str | None
-    raw_grant_target: str | None     # Đích cấp quyền thô (vd base_grant_url / login_url)
+    raw_grant_target: str | None     # đích cấp quyền thô do AP truyền sang (nếu có)
     user_continue_url: str | None    # URL khách định truy cập ban đầu
     vendor_session_ref: str | None   # Tham chiếu phiên từ phía AP (nếu có)
     os_hint: str | None              # Gợi ý UA ban đầu (chỉ phục vụ thống kê/debug)
@@ -140,46 +140,36 @@ class VendorAdapter(Protocol):
 
 ---
 
-## 3. Đặc tả chi tiết 3 Adapter trong phạm vi PoC
+## 3. Đặc tả chi tiết 2 Adapter trong phạm vi PoC
 
-### 3.1. `meraki` — Cisco Meraki MR (EXCAP Click-through)
+### 3.1. `hpe_instant_on` — HPE Networking Instant On Access Point AP22
 
-* **Cơ chế mục tiêu (Slide 6):** External Captive Portal (EXCAP) chế độ Click-through.
-* **Tham số đầu vào dự kiến từ Meraki khi redirect trình duyệt khách:**
-  * `base_grant_url`: URL cấp quyền do Meraki truyền sang (phải xác minh scheme `https` và host nằm trong `allowed_grant_hosts` của site, ví dụ domain/IP cục bộ của Meraki AP theo cấu hình lab).
-  * `user_continue_url`: URL đích sau khi cấp quyền thành công.
-  * `node_mac` / `node_id`: Định danh AP để ánh xạ với `deployment_sites.ap_identifier`.
-  * `client_ip`, `client_mac`: Thông tin thiết bị khách phục vụ đối chiếu log.
-* **Hành động cấp quyền (`build_grant_action`):**
-  * Trả về `GrantAction(action_type="HTTP_REDIRECT", redirect_url=...)` gắn `base_grant_url` đã whitelist cùng `continue_url` an toàn (không để người dùng tự sửa `continue_url` thành URL độc hại; hoặc trỏ về trang "Kết nối thành công" của Portal/site).
-  * Trình duyệt khách thực hiện bước chuyển hướng tới Meraki AP; AP thực thi mở cửa Internet cho `client_mac`.
-* **Đối chiếu log (`Log Reconciliation`):**
-  * Khớp thời điểm UTC (`timestamp_utc`), `ap_mac` (`node_mac`), `client_mac` và sự kiện splash page grant trên Meraki Dashboard.
-* **Điểm cần xác minh thực tế trên lab (Tuần 3):** Định dạng chính xác query params theo firmware MR hiện có tại CTIN, xử lý ký tự đặc biệt trong `base_grant_url`, và hành vi của Captive Network Assistant (CNA) trên iOS/Android khi nhận `HTTP 302`.
+* **Phần cứng mục tiêu (`vendor_code = "hpe_instant_on"`):** **HPE Networking Instant On Access Point AP22**, quản lý qua **HPE Networking Instant On Portal** (chế độ External Captive Portal).
+* **Nguyên tắc xác minh thực nghiệm:** Hợp đồng `VendorAdapter` giữ sẵn cấu trúc cho **2 nhánh tích hợp kỹ thuật**, nhưng nhánh áp dụng chính thức và toàn bộ tên tham số thực tế sẽ được **chốt sau khi xác minh thực tế trên AP22 lab & được PO phê duyệt ở Tuần 2 (`lab-verified / PO-approved`) — tuyệt đối không tự suy diễn spec trước khi đo thực nghiệm**:
 
----
-
-### 3.2. `aruba` — HPE Aruba Central AOS 10 (External Captive Portal)
-
-* **Cơ chế mục tiêu (Slide 6 & 7):** External Captive Portal trên Aruba Central AOS 10. Do chưa xác minh trước cấu hình lab thật, adapter `aruba` phải sẵn sàng cho **2 nhánh kỹ thuật** (sẽ chốt phương án chính sau kiểm thử Tuần 2):
-
-| Tiêu chí | Nhánh A: Auth Text (Portal-to-AP Form/Redirect) | Nhánh B: External Captive Portal + RADIUS |
+| Tiêu chí | Nhánh A: External Captive Portal + RADIUS (`UDP 1812/1813`) | Nhánh B: External Captive Portal Browser-driven (`HTTP_REDIRECT` / `HTML_FORM_POST`) |
 | :--- | :--- | :--- |
-| **Điều kiện chọn** | Aruba AOS 10 lab hỗ trợ đầy đủ External Captive Portal với **Auth Text** không cần RADIUS ngoài. | Cấu hình AOS 10 lab yêu cầu **RADIUS** xác thực phiên khách. |
-| **Tham số đầu vào dự kiến** | Các tham số redirect của Aruba (`cmd`, `mac`, `ip`, `essid`, `apname` / `apmac`, `url`, `switchip` / post URL — xác nhận chính xác tên trường trên lab thật). | Tương tự nhánh A ở bước mở trang chào; thêm ánh xạ phiên Portal <-> thông tin xác thực RADIUS. |
-| **Cơ chế cấp quyền (`GrantAction`)** | `HTML_FORM_POST` hoặc `HTTP_REDIRECT` để trình duyệt khách gửi thông điệp tới endpoint xác thực của Aruba kèm chuỗi Auth Text đã cấu hình khớp với AP/Central. | `HTML_FORM_POST` gửi token/session đã kích hoạt trong PostgreSQL tới endpoint login của Aruba, hoặc Aruba gọi `FreeRADIUS (UDP 1812)` kiểm tra token hợp lệ trong DB để trả `Access-Accept`. |
-| **Kiểm tra phiên & Ngắt phiên** | Aruba AOS 10 quản lý session timeout trực tiếp trên policy AP/Gateway. | Dùng `Session-Timeout` trong RADIUS `Access-Accept` (nếu cấu hình) và thu thập bản tin **RADIUS Accounting `Start` / `Stop`** qua **UDP `1813`**. |
-| **Khóa đối chiếu log** | `session_token`, `ap_mac`, `client_mac`, `essid`, timestamp trên Aruba Central / AP log. | Các khóa trên cộng thêm `Acct-Session-Id` và cặp log **Accounting Start / Stop** trên FreeRADIUS. |
+| **Điều kiện chọn** | Cấu hình External Captive Portal trên AP22 lab sử dụng hồ sơ **RADIUS** (`UDP 1812` Auth + `UDP 1813` Accounting) để xác thực và ghi nhận phiên khách. | Chỉ áp dụng nếu kiểm chứng thực tế trên lab xác nhận phiên bản firmware AP22 hiện có hỗ trợ cơ chế xác nhận/cấp quyền ngoài qua trình duyệt không cần RADIUS ngoài mà vẫn đáp ứng Fail-Closed & đối chiếu log. |
+| **Ánh xạ đầu vào (`parse_entry_request`)** | Chuẩn hóa tham số redirect từ AP22 thành `EntryContext` (`ap_identifier`, `client_mac`, `client_ip`, `ssid`, `raw_grant_target`, `user_continue_url`, `vendor_session_ref`). Bắt buộc resolve `(project_id, site_id)` từ `deployment_sites` phía server (không tin query param dự án từ trình duyệt). | Tương tự Nhánh A ở bước chuẩn hóa `EntryContext` và tra cứu `deployment_sites` phía server; ném `AdapterValidationError` nếu thiếu trường định danh bắt buộc. |
+| **Kiểm tra đích cấp quyền (`validate_grant_target`)** | Kiểm tra bắt buộc scheme **`https`** và hostname nằm trong danh sách trắng **`allowed_grant_hosts`** của site (chống Open Redirect & URL Tampering). | Kiểm tra bắt buộc scheme **`https`** và hostname thuộc **`allowed_grant_hosts`** của site; từ chối (`400`/`403`, không redirect) nếu sai lệch. |
+| **Hành động cấp quyền (`build_grant_action`)** | Sau khi FastAPI cập nhật nguyên tử `INIT -> CONSENTED` (`WHERE status = 'INIT' AND expires_at > NOW()`), trả về `GrantAction` (`RADIUS_AUTH` hoặc `HTML_FORM_POST`) gửi thông tin phiên/token hợp lệ tới endpoint của AP22 đã whitelist; AP22 truy vấn **FreeRADIUS (`UDP 1812`)** đối chiếu PostgreSQL (`Access-Accept` mở Internet; `Access-Reject` hoặc timeout giữ chặn). | Trả về `GrantAction` (`HTTP_REDIRECT` hoặc `HTML_FORM_POST`) tới đích cấp quyền của AP22 đã qua `validate_grant_target()`, kèm URL đích an toàn sau cấp quyền; giữ nguyên trạng thái chặn nếu trình duyệt không hoàn tất với AP22. |
+| **Từ chối & Lỗi (`build_decline_action` / Fail-Closed)** | Khi khách bấm Từ chối (`DECLINED`), hết hạn TTL (`EXPIRED`), replay hoặc lỗi hệ thống/AAA (`ERROR`): trả phản hồi an toàn (`400`/`403`/`503`), **tuyệt đối không phát hành động cấp quyền**. | Khi từ chối, hết hạn hoặc lỗi: giữ nguyên trạng thái chặn trên AP22 (phải tắt hoàn toàn Fail-Open/Bypass trên cấu hình AP22). |
+| **Đối chiếu log (`extract_reconciliation_keys`)** | Khớp `session_id`, `client_mac_hash`/`client_mac`, `ap_mac`, `correlation_key`, mốc **UTC (`±5s`)** trên `audit_events` ↔ Instant On Portal / AP22, cộng thêm **`Acct-Session-Id`** và cặp bản tin **RADIUS Accounting `Start` / `Stop`** trên `UDP 1813`. | Khớp `session_id`, `client_mac_hash`/`client_mac`, `ap_mac`, `correlation_key` và mốc **UTC (`±5s`)** giữa `audit_events` / JSON log FastAPI và nguồn log Instant On Portal / AP22. |
+
+* **Hạng mục bắt buộc xác minh trên lab AP22 & PO phê duyệt (Tuần 1–2):**
+  * **Firmware & Chế độ quản lý:** SKU/hardware revision, phiên bản firmware thực tế trên AP22, và chế độ triển khai trên Instant On Portal (`Private Network Mode` hay `Router Mode`).
+  * **Cô lập mạng & Walled Garden:** Quy hoạch **Guest VLAN**, rule Firewall cô lập hoàn toàn mạng nội bộ CTIN (chặn DB, SSH VM, IP quản trị AP và cổng RADIUS `1812/1813` từ Guest VLAN), cùng danh sách `Allowed Domains` tối thiểu để tải Portal qua `HTTPS 443`.
+  * **Chi tiết giao thức & AAA:** Tên chính xác các query parameter redirect / endpoint POST thật trên firmware AP22, phương thức AAA được PO chốt, session timeout của AP22, kiểm chứng tắt hoàn toàn Fail-Open/Bypass, và định dạng/nguồn xuất log phục vụ đối chiếu UTC `±5s`.
 
 ---
 
-### 3.3. `mock` — Mock Adapter (Phục vụ phát triển & kiểm thử tự động)
+### 3.2. `mock` — Mock Adapter (Chỉ phục vụ phát triển & kiểm thử cục bộ)
 
-* **Mục đích:** Giúp Dev phát triển toàn bộ UI trang chào, state machine PostgreSQL, kịch bản 2 dự án mẫu và bộ test tự động (`pytest`) ngay trên máy cá nhân / Lab VM trong Tuần 1–2 trước khi cắm AP thật.
+* **Mục đích:** Giúp Dev phát triển toàn bộ UI trang chào, state machine PostgreSQL (`INIT -> CONSENTED / DECLINED / EXPIRED / ERROR`), kịch bản 2 dự án mẫu (`proj-demo-a`, `proj-demo-b`), kiểm tra Open Redirect / Fail-Closed và bộ test tự động (`pytest`) ngay trên máy cá nhân / Lab VM sau Review #1 hoặc khi kiểm thử hồi quy cục bộ.
 * **Cơ chế:**
   * Nhận tham số giả lập (`ap_id=mock-ap-01`, `client_mac=02:00:00:00:00:01`, `grant_url=https://mock-ap.local/grant`).
   * Cung cấp endpoint giả lập `/mock-ap/grant` ngay trong môi trường dev/test để giả lập 3 phản hồi: cấp quyền thành công (`200 OK`), từ chối (`403 Forbidden`) hoặc timeout (`504 Gateway Timeout`).
-* **Cảnh báo bắt buộc (Slide 11):** **`mock` chỉ hỗ trợ phát triển và kiểm thử hồi quy phần mềm — KHÔNG được tính vào kết quả Gate đa hãng và tiêu chí nghiệm thu trên thiết bị thật.**
+* **Cảnh báo bắt buộc (Slide 11):** **`mock` chỉ hỗ trợ phát triển và kiểm thử tự động cục bộ (`dev/test only`) — KHÔNG được tính vào Gate nghiệm thu phần cứng thật (`3/3` OS trên HPE Networking Instant On Access Point AP22).**
 
 ---
 
@@ -187,8 +177,7 @@ class VendorAdapter(Protocol):
 
 Bảng dưới đây là mẫu chuẩn sẽ được cập nhật đầy đủ trong hồ sơ bàn giao PoC (Slide 6 & 10):
 
-| Nền tảng / Adapter | Chế độ xác thực thực tế | Auth Text | RADIUS Auth (1812) | RADIUS Acct Start/Stop (1813) | Đối chiếu log Portal <-> AP | iOS / Android / Windows (3/3) | Giới hạn / Lưu ý đặc thù hãng |
+| Nền tảng / Adapter | Chế độ xác thực thực tế | Browser-driven Grant (Redirect / Form POST) | RADIUS Auth (1812) | RADIUS Acct Start/Stop (1813) | Đối chiếu log (UTC ±5s) | iOS / Android / Windows (3/3) | Giới hạn / Lưu ý đặc thù (Firmware, Management Mode, Walled Garden) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Cisco Meraki MR** (`meraki`) | *Chờ xác minh lab (dự kiến EXCAP Click-through)* | N/A | *Chưa dùng trong PoC* | *Chưa dùng trong PoC* | *Chờ test Tuần 3* | *Chờ test Tuần 5* | *Ghi firmware, behavior CNA, walled garden host cần mở* |
-| **HPE Aruba Central AOS 10** (`aruba`) | *Chờ xác minh Tuần 2 (Auth Text vs RADIUS)* | *Chờ test* | *Chờ test* | *Chờ test* | *Chờ test Tuần 4* | *Chờ test Tuần 5* | *Ghi model/license, yêu cầu TLS/RADIUS/Accounting thực tế* |
-| **Mock Adapter** (`mock`) | Giả lập nội bộ (`dev/test only`) | Giả lập | Không | Không | Tự động nội bộ | N/A (không tính Gate) | *Chỉ dùng phát triển & CI nội bộ* |
+| **HPE Networking Instant On Access Point AP22** (`hpe_instant_on`) | *Chờ xác minh lab AP22 & PO duyệt ở Tuần 2* | *Chờ test* | *Chờ test* | *Chờ test* | *Chờ test Tuần 3–5* | *Chờ test Tuần 5* | *Ghi SKU/firmware AP22, Private Network vs Router Mode, Allowed Domains, hành vi CNA và yêu cầu TLS/RADIUS/Accounting thực tế* |
+| **Mock Adapter** (`mock`) | Giả lập nội bộ (`dev/test only`) | Giả lập | Không | Không | Tự động nội bộ | N/A (không tính Gate) | *Chỉ dùng phát triển, kiểm thử `pytest` state machine / Open Redirect / Fail-Closed & CI nội bộ* |

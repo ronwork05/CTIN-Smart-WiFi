@@ -6,31 +6,27 @@ Tài liệu này mô tả kiến trúc triển khai trên Lab VM, ranh giới tr
 
 ## 1. Sơ đồ kiến trúc PoC (Control Plane vs Data Plane)
 
-Kiến trúc bám sát Slide 4 (`CTIN_SmartWiFi_V1_Kickoff_PoC.pptx`) và tích hợp ranh giới tách cổng `HTTPS 443` / `RADIUS 1812-1813` tham chiếu từ `Wifi Marketing solution for store_sent.pdf` (trang 21). Nhánh `FreeRADIUS` được đặt dưới dạng Docker Compose profile tùy chọn (`--profile radius`) để kích hoạt nhanh nếu Aruba Central AOS 10 lab yêu cầu RADIUS thay vì Auth Text.
+Kiến trúc bám sát Slide 4 (`CTIN_SmartWiFi_V1_Kickoff_PoC.pptx`) và tích hợp ranh giới tách cổng `HTTPS 443` / `RADIUS 1812-1813` tham chiếu từ `Wifi Marketing solution for store_sent.pdf` (trang 21). Nhánh `FreeRADIUS` được đặt dưới dạng Docker Compose profile tùy chọn (`--profile radius`) để kích hoạt cho **HPE Networking Instant On Access Point AP22** sau khi xác minh thực tế phương thức AAA trên lab và được PO phê duyệt.
 
 ```mermaid
 flowchart TD
     subgraph LAB["GUEST WI-FI LAB"]
-        G1["Guest Client (iOS / Android / Windows)"]
-        G2["Guest Client (iOS / Android / Windows)"]
-        AP1["Meraki MR AP"]
-        AP2["Aruba AP (AOS 10)"]
-        G1 --- AP1
-        G2 --- AP2
+        G["Guest Clients (iOS / Android / Windows)"]
+        AP["HPE Networking Instant On AP22"]
+        G --- AP
     end
 
     FW["Firewall / Guest VLAN (Pre-auth Walled Garden & Isolation)"]
     NET["Internet (Post-auth Only)"]
     ADMIN["Lab Management / AAA Network"]
 
-    AP1 --- FW
-    AP2 --- FW
+    AP --- FW
     FW -->|"Cho phep sau cap quyen"| NET
     FW -->|"HTTPS 443"| NGX
 
     subgraph VM["CTIN SMART WIFI - LAB VM (Docker Compose)"]
         NGX["Nginx (HTTPS 443 Reverse Proxy)"]
-        PORTAL["FastAPI Portal (Core + Meraki / Aruba / Mock)"]
+        PORTAL["FastAPI Portal (Core + hpe_instant_on / mock)"]
         DB["PostgreSQL (Docker Private Network)"]
         RAD["FreeRADIUS (Optional --profile radius)"]
         NGX --> PORTAL
@@ -38,14 +34,14 @@ flowchart TD
         RAD -.->|"Dong bo trang thai phien"| DB
     end
 
-    AP2 -.->|"UDP 1812 Auth / 1813 Acct (neu can)"| ADMIN
-    ADMIN -.->|"Chi mo cho AP/Controller, chan Guest VLAN"| RAD
+    AP -.->|"UDP 1812 Auth / 1813 Acct (neu bat RADIUS)"| ADMIN
+    ADMIN -.->|"Chi mo cho AP22 / mang quan tri, chan Guest VLAN"| RAD
 ```
 
 ### Quy tắc cách ly mạng bắt buộc
-- **Guest VLAN:** Trước khi cấp quyền, khách chỉ được phép DNS, DHCP và `HTTPS 443` tới `Nginx` (cùng các endpoint walled garden bắt buộc của từng hãng AP nếu có). **Cấm tuyệt đối** Guest VLAN truy cập vào dải mạng nội bộ CTIN, SSH VM, PostgreSQL port, hoặc cổng RADIUS `1812/1813`.
+- **Guest VLAN:** Trước khi cấp quyền, khách chỉ được phép DNS, DHCP và `HTTPS 443` tới `Nginx` (cùng các domain tối thiểu trong `Allowed Domains` / walled garden bắt buộc của **AP22** nếu có). **Cấm tuyệt đối** Guest VLAN truy cập vào dải mạng nội bộ CTIN, SSH VM, PostgreSQL port, hoặc cổng RADIUS `1812/1813`.
 - **Docker Private Network:** `PostgreSQL` chỉ lắng nghe trên bridge network nội bộ của Docker Compose, không publish port ra host VM.
-- **Tách riêng kênh AAA:** Nếu bật `FreeRADIUS`, cổng UDP `1812` (Authentication) và `1813` (Accounting) chỉ nhận kết nối từ IP/subnet của AP hoặc Controller quản trị lab, không mở tới Guest VLAN.
+- **Tách riêng kênh AAA:** Khi bật `FreeRADIUS` (`--profile radius`), cổng UDP `1812` (Authentication) và `1813` (Accounting) chỉ nhận kết nối từ IP/subnet của **AP22** hoặc mạng quản trị lab, tuyệt đối không mở tới Guest VLAN.
 
 ---
 
@@ -53,10 +49,10 @@ flowchart TD
 
 | Thành phần | Thuộc lớp | Trách nhiệm BẮT BUỘC làm | Việc KHÔNG làm |
 | :--- | :---: | :--- | :--- |
-| **AP / Controller + Firewall** | Data Plane | Giữ trạng thái chặn mặc định (pre-auth), chặn mạng nội bộ; redirect khách sang Portal; **mở cửa Internet** khi nhận xác nhận hợp lệ theo cơ chế hãng; **tự động ngắt quyền** khi hết thời lượng phiên mạng; xuất log thiết bị để đối chiếu. **Phải tắt Fail-Open/Bypass.** | Không lưu business logic theo dự án thuê, không quyết định giao diện trang chào. |
+| **AP22 + Firewall** | Data Plane | Giữ trạng thái chặn mặc định (pre-auth), chặn mạng nội bộ; redirect khách sang Portal; **mở cửa Internet** khi nhận xác nhận hợp lệ theo cơ chế AAA/External Captive Portal đã duyệt; **tự động ngắt quyền** khi hết thời lượng phiên mạng; xuất log thiết bị để đối chiếu. **Phải tắt Fail-Open/Bypass.** | Không lưu business logic theo dự án thuê, không quyết định giao diện trang chào. |
 | **Nginx Reverse Proxy** | Edge / TLS | Kết thúc TLS (`HTTPS 443`), chuyển tiếp header chuẩn (`X-Forwarded-For`, `X-Request-ID`) vào FastAPI, ẩn chi tiết nội bộ backend. | Không chứa nghiệp vụ dự án, không tự redirect bỏ qua kiểm tra của FastAPI. |
-| **FastAPI Portal (Core)** | Control Plane | **Resolve ngữ cảnh dự án/điểm triển khai từ DB**; kiểm tra hợp lệ và tạo `portal_sessions` (opaque `session_id` có TTL); render trang chào đúng dự án; ghi nhận **Đồng ý / Từ chối / Lỗi** vào PostgreSQL; gọi `VendorAdapter`; cung cấp log JSON đối chiếu. | Không trực tiếp định tuyến hay chặn/mở gói tin mạng của khách; không tự kết luận khách đã ra được Internet chỉ từ thao tác bấm nút. |
-| **Vendor Adapter** | Integration | Chuyển đổi tham số đặc thù từng hãng (`Meraki`, `Aruba`, `Mock`) sang chuẩn `EntryContext`; kiểm tra whitelist đích cấp quyền; tạo hành động cấp quyền (`HTTP_REDIRECT` / `HTML_FORM_POST` / `RADIUS_AUTH`). | Không truy cập bừa domain ngoài whitelist; không rẽ nhánh logic vào tầng nghiệp vụ lõi của Portal. |
+| **FastAPI Portal (Core)** | Control Plane | **Resolve ngữ cảnh dự án/điểm triển khai từ DB**; kiểm tra hợp lệ và tạo `portal_sessions` (opaque `session_token` có TTL); render trang chào đúng dự án; ghi nhận **Đồng ý / Từ chối / Lỗi** vào PostgreSQL; gọi `VendorAdapter` (không rẽ nhánh `if vendor == ...`); cung cấp log JSON chuẩn UTC để đối chiếu. | Không trực tiếp định tuyến hay chặn/mở gói tin mạng của khách; không tự kết luận khách đã ra được Internet chỉ từ thao tác bấm nút. |
+| **Vendor Adapter** | Integration | Chuyển đổi tham số đặc thù từng adapter (`hpe_instant_on` cho **HPE Networking Instant On AP22** và `mock` chỉ phục vụ dev/test nội bộ) sang chuẩn `EntryContext`; kiểm tra whitelist đích cấp quyền; tạo hành động cấp quyền (`HTTP_REDIRECT` / `HTML_FORM_POST` / `RADIUS_AUTH`). | Không truy cập bừa domain ngoài whitelist; không rẽ nhánh logic vào tầng nghiệp vụ lõi của Portal. |
 | **PostgreSQL** | Data Store | Lưu cấu hình 2 dự án mẫu, bảng ánh xạ thiết bị -> dự án/site, vòng đời `portal_sessions` và `audit_events` bất biến để đối chiếu log. | Không expose trực tiếp ra mạng ngoài VM. |
 
 ---
@@ -67,7 +63,7 @@ flowchart TD
 sequenceDiagram
     autonumber
     participant C as "Guest Client"
-    participant AP as "AP / Controller / Firewall"
+    participant AP as "Instant On AP22 / Firewall"
     participant P as "Nginx + FastAPI Portal"
     participant AD as "Vendor Adapter"
     participant DB as "PostgreSQL"
@@ -92,33 +88,33 @@ sequenceDiagram
     end
 
     alt Khach chon Tu choi (Decline)
-        C->>P: POST /portal/decision (session_id, decline)
+        C->>P: POST /portal/decision (session_token, decline)
         P->>DB: Cap nhat DECLINED + audit DECLINE
         P-->>C: Thong bao da ghi nhan tu choi, huong dan thu lai
         Note over AP: Tiep tuc giu chan Internet
     else Phien het han TTL / Replay session da dung
-        C->>P: POST /portal/decision (session_id het han hoac da dung)
+        C->>P: POST /portal/decision (session_token het han hoac da dung)
         P->>DB: Cap nhat EXPIRED + audit EXPIRED
         P-->>C: Thong bao phien het han, yeu cau ket noi lai
         Note over AP: Giu chan Internet
     else Khach chon Dong y (Consent) va phien hop le
-        C->>P: POST /portal/decision (session_id, consent)
+        C->>P: POST /portal/decision (session_token, consent)
         P->>DB: Kiem tra phien INIT & chua het han -> CONSENTED + audit CONSENT
         P->>AD: build_grant_action(session, config)
         P->>DB: Cap nhat GRANT_INITIATED + audit GRANT_INITIATED
-        P-->>C: Tra hanh dong cap quyen (vi du Redirect toi Grant URL da whitelist)
-        C->>AP: Gui yeu cau cap quyen toi AP / Gateway
-        Note over AP: Xac minh hop le -> Mo cua Internet cho phien mang
+        P-->>C: Tra hanh dong cap quyen (Redirect/Form/RADIUS da whitelist)
+        C->>AP: Gui yeu cau cap quyen toi AP22 / Gateway
+        Note over AP: Xac minh hop le (hoac RADIUS Access-Accept) -> Mo cua Internet
     end
 ```
 
 ### Nguyên tắc bảo mật cốt lõi trong luồng xử lý
 1. **Không dùng "ẩn tham số" để chống giả mạo:** Mọi tham số đi qua trình duyệt khách đều có thể bị xem và sửa đổi. Do đó:
    - Ngữ cảnh `(project_id, site_id, vendor)` **phải được resolve phía server** từ bảng ánh xạ `deployment_sites` trong PostgreSQL dựa trên định danh AP/SSID/entry point đã đăng ký trước.
-   - Đích cấp quyền (như `base_grant_url` của Meraki hoặc đích login của Aruba) **phải vượt qua whitelist host/scheme** trong cấu hình để chống lỗ hổng **Open Redirect**.
-   - Ngay ở lần tải trang đầu tiên (`GET /portal`), server lưu toàn bộ ngữ cảnh đã xác thực vào PostgreSQL dưới một **`session_id` ngẫu nhiên** (opaque token, chỉ dùng 1 lần, login TTL ngắn ví dụ 5 phút). Khi khách bấm nút, client chỉ gửi lại `session_id`, còn FastAPI đọc toàn bộ ngữ cảnh từ DB.
-2. **Xác nhận mở mạng thực tế:** FastAPI ghi `GRANT_INITIATED` khi phát lệnh/redirect cho khách, nhưng chỉ khẳng định cấp quyền thành công sau khi đối chiếu với log thiết bị mạng hoặc bản tin RADIUS Accounting Start.
-3. **Xử lý hết hạn phiên mạng (Network Session Expiry):** Khi hết thời gian sử dụng Internet đã cấp (ví dụ 15–30 phút trong lab), **AP / Controller** chủ động thu hồi quyền và đưa khách về trạng thái pre-auth (chặn Internet, buộc mở lại trang chào cho phiên mới).
+   - Đích cấp quyền (như URL đích cấp quyền/xác thực của **HPE Networking Instant On AP22** hoặc adapter đã đăng ký) **phải vượt qua whitelist host/scheme** (`https` + `allowed_grant_hosts`) trong cấu hình để chống lỗ hổng **Open Redirect**.
+   - Ngay ở lần tải trang đầu tiên (`GET /portal`), server lưu toàn bộ ngữ cảnh đã xác thực vào PostgreSQL dưới một **`session_token` ngẫu nhiên** (opaque token, chỉ dùng 1 lần, login TTL ngắn ví dụ 5 phút). Khi khách bấm nút, client chỉ gửi lại `session_token`, còn FastAPI đọc toàn bộ ngữ cảnh từ DB.
+2. **Xác nhận mở mạng thực tế:** FastAPI ghi `GRANT_INITIATED` khi phát lệnh/hành động cấp quyền cho khách, nhưng chỉ khẳng định cấp quyền thành công sau khi đối chiếu với log thiết bị mạng (Instant On Portal / AP22) hoặc bản tin **RADIUS Accounting `Start`** (`Acct-Session-Id`).
+3. **Xử lý hết hạn phiên mạng (Network Session Expiry):** Khi hết thời gian sử dụng Internet đã cấp (ví dụ 15–30 phút trong lab), **AP22** chủ động thu hồi quyền và đưa khách về trạng thái pre-auth (chặn Internet, buộc mở lại trang chào cho phiên mới; kèm bản tin **RADIUS Accounting `Stop`** nếu bật RADIUS).
 
 ---
 
@@ -214,6 +210,8 @@ Toàn bộ thông tin dưới đây là **dữ liệu giả lập** phục vụ 
 | `proj-demo-a` | Dự án Demo A (Mô hình Cửa hàng) | `site-a-lab-01` | Điểm lab A — Khu vực Quầy mẫu 01 | `Chào mừng đến Dự án Demo A — Free Guest WiFi` |
 | `proj-demo-b` | Dự án Demo B (Mô hình Sảnh sự kiện) | `site-b-lab-02` | Điểm lab B — Khu vực Sảnh mẫu 02 | `Chào mừng đến Dự án Demo B — Sự kiện khách mời` |
 
+> **Quy ước trường `vendor` trong PoC:** `hpe_instant_on` (dùng cho kiểm thử phần cứng thật **HPE Networking Instant On Access Point AP22**) hoặc `mock` (chỉ phục vụ phát triển/kiểm thử cục bộ).
+
 ---
 
 ## 5. Threat Model sơ bộ mức PoC & Định hướng tiến hóa MVP
@@ -223,13 +221,13 @@ Toàn bộ thông tin dưới đây là **dữ liệu giả lập** phục vụ 
 | Mối đe dọa | Kịch bản tấn công / Lỗi | Biện pháp kiểm soát trong PoC |
 | :--- | :--- | :--- |
 | **URL Tampering (Sửa tham số dự án/AP)** | Khách sửa query param để giả mạo dự án khác hoặc đánh lừa parser. | Resolve `(project_id, site_id)` từ bảng `deployment_sites` phía server; không cho phép tham số URL tự ghi đè `project_id`. |
-| **Open Redirect** | Kẻ tấn công thay `base_grant_url` bằng domain lừa đảo bên thứ ba để lừa trình duyệt chuyển hướng. | Kiểm tra scheme (`https`) và đối chiếu hostname với `allowed_grant_hosts` của từng site/adapter; từ chối nếu sai lệch. |
+| **Open Redirect** | Kẻ tấn công thay tham số đích cấp quyền (grant URL) bằng domain lừa đảo bên thứ ba để lừa trình duyệt chuyển hướng. | Kiểm tra scheme (`https`) và đối chiếu hostname với `allowed_grant_hosts` của từng site/adapter; từ chối (`400`/`403`) nếu sai lệch. |
 | **Session Replay / Race Condition** | Dùng lại một `session_token` đã bấm Đồng ý nhiều lần hoặc bấm sau khi hết hạn. | Cập nhật trạng thái nguyên tử (`UPDATE ... WHERE status = 'INIT' AND expires_at > NOW()`) trong PostgreSQL; token chỉ dùng 1 lần. |
-| **Bypass Walled Garden / Xâm nhập mạng nội bộ** | Khách truy cập trực tiếp IP nội bộ CTIN, PostgreSQL, hoặc cổng quản trị VM từ SSID khách. | Firewall / Guest VLAN cô lập hoàn toàn dải mạng nội bộ; PostgreSQL chỉ chạy trên Docker private network; chỉ mở `HTTPS 443` tới Nginx. |
-| **Portal / DB Downtime gây Fail-Open** | Container FastAPI hoặc PostgreSQL bị dừng/treo khiến AP tự cho khách ra Internet không qua trang chào. | Tắt mọi cấu hình fail-open/bypass trên AP; kiểm chứng test case dừng container vẫn giữ chặn Internet 100%. |
-| **Lộ Secret hoặc PII trong bằng chứng bàn giao** | Log hoặc file cấu hình chụp gửi PO còn sót RADIUS secret, API key, hoặc MAC/IP thật. | Tách secret ra `.env` (không commit); lưu `client_mac_hash` hoặc áp dụng script ẩn dữ liệu (`redaction`) trước khi xuất bộ bằng chứng. |
+| **Bypass Walled Garden / Xâm nhập mạng nội bộ** | Khách truy cập trực tiếp IP nội bộ CTIN, PostgreSQL, cổng RADIUS `1812/1813`, hoặc cổng quản trị VM từ SSID khách. | Firewall / Guest VLAN cô lập hoàn toàn dải mạng nội bộ; PostgreSQL chỉ chạy trên Docker private network; FreeRADIUS (nếu bật) chặn hoàn toàn từ Guest VLAN; chỉ mở `HTTPS 443` tới Nginx. |
+| **Portal / DB / RADIUS Downtime gây Fail-Open** | Container FastAPI, PostgreSQL hoặc FreeRADIUS bị dừng/treo khiến AP tự cho khách ra Internet không qua trang chào. | Tắt mọi cấu hình fail-open/bypass trên **AP22**; trả `503` không redirect khi lỗi nội bộ; kiểm chứng test case dừng container vẫn giữ chặn Internet 100%. |
+| **Lộ Secret hoặc PII trong bằng chứng bàn giao** | Log hoặc file cấu hình chụp gửi PO còn sót RADIUS secret, API key, hoặc MAC/IP thật. | Tách secret ra `.env` (không commit); lưu `client_mac_hash` hoặc áp dụng quy trình ẩn dữ liệu (`redaction`) trước khi xuất bộ bằng chứng. |
 
 ### Định hướng tiến hóa từ PoC lên MVP (từ tham chiếu IWIFI PRO)
 1. **Tiến hóa 5 module:** Lõi `FastAPI Portal` của PoC chính là hạt nhân cho module **Delivery**; schema `audit_events` lót đường cho module **Analytics**; nhánh `--profile radius` mở rộng thành cụm **RADIUS** riêng khi cần quản trị băng thông/gói cước; sau đó mới bổ sung **CMS** (Portal Builder/duyệt chiến dịch) và **NMS** (giám sát cụm AP).
-2. **Cảnh báo kỹ thuật về MAC Randomization:** iOS và Android hiện đại tự động đổi địa chỉ MAC ngẫu nhiên theo SSID/thời gian. Do đó trong PoC chỉ dùng MAC làm khóa đối chiếu phiên tức thời với log AP; khi lên MVP cần tính chỉ số *New vs Return customer* bắt buộc phải định danh bằng **OTP, Zalo OA hoặc token trình duyệt**, không dựa thuần túy vào MAC.
+2. **Cảnh báo kỹ thuật về MAC Randomization:** iOS và Android hiện đại tự động đổi địa chỉ MAC ngẫu nhiên theo SSID/thời gian. Do đó trong PoC chỉ dùng MAC làm khóa đối chiếu phiên tức thời với log AP/RADIUS; khi lên MVP cần tính chỉ số *New vs Return customer* bắt buộc phải định danh bằng **OTP, Zalo OA hoặc token trình duyệt**, không dựa thuần túy vào MAC.
 3. **Tuân thủ dữ liệu cá nhân (PII):** PoC không thu thập họ tên/SĐT thật. Khi chuyển sang giai đoạn MVP có thu thập SĐT/Zalo/Email, cần bổ sung mã hóa cột nhạy cảm, cơ chế xin đồng ý thu thập dữ liệu (consent notice) và phân quyền xem/export dữ liệu.
