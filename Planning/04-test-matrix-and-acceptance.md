@@ -24,7 +24,7 @@ Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số 
 ### 1.2. Máy chủ PoC (Lab VM) & Thiết bị đầu cuối kiểm thử
 | Thành phần | Thông số cần ghi nhận thực tế |
 | :--- | :--- |
-| **Lab VM** | OS Linux distro/version, CPU/RAM/Disk, Docker & Docker Compose version, `timedatectl status` (`Time zone: Etc/UTC`, `NTP service: active`, `System clock synchronized: yes`) |
+| **Lab VM** | Ubuntu VM `ubuntu-docker-lab` (VirtualBox) — **Đã xác minh W1:** Python `3.14.4` + `~/.venv`, `pytest 9.2.0`, Docker Engine `29.10.1` (non-root), Docker Compose `v5.8.1`, Git `2.53.0`, `timedatectl status` (`Time zone: Etc/UTC (+0000)`, `NTP service: active`, `System clock synchronized: yes`). *(Còn cần bổ sung trước test: phiên bản Ubuntu OS cụ thể, CPU/RAM/Disk)* |
 | **Stack phần mềm** | Nginx version + cấu hình TLS (CA/Domain), FastAPI + Python version, PostgreSQL version (Docker private network), FreeRADIUS (nếu bật `--profile radius`) |
 | **Thiết bị iOS test** | Model máy + phiên bản iOS *(ví dụ iOS 17/18)* |
 | **Thiết bị Android test** | Hãng/Model máy + phiên bản Android *(ví dụ Android 14/15)* |
@@ -63,7 +63,7 @@ Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số 
 | Mã TC | Nguồn đối chiếu | Yêu cầu kiểm chứng đối chiếu | Trạng thái | Link bằng chứng |
 | :--- | :--- | :--- | :---: | :--- |
 | `TC-D01` | Portal/DB <-> HPE Instant On Cloud Portal / AP22 | Đối chiếu tối thiểu 1 lượt thành công + 1 lượt từ chối/lỗi giữa `audit_events` / log JSON FastAPI và log HPE Instant On Cloud Portal / AP22 khớp `client_mac_hash`/`client_mac`, `ap_mac`, `correlation_key` và mốc thời gian **UTC (`±5 giây`)**. | Pending | |
-| `TC-D02` | Portal/DB <-> FreeRADIUS (`UDP 1812/1813`) | *(Nếu bật RADIUS)* Đối chiếu giữa `audit_events` và log FreeRADIUS (`radacct` / log text), bắt buộc chứng minh đủ cặp bản tin **RADIUS Accounting `Start` (lúc mở mạng) và `Stop` (lúc hết hạn/ngắt kết nối)** khớp **`Acct-Session-Id`** trong ngưỡng **UTC (`±5 giây`)**. | Pending | |
+| `TC-D02` | Portal/DB <-> FreeRADIUS (`UDP 1812/1813`) | *(Nếu bật RADIUS, `RFC 2865/2866`)* Đối chiếu giữa `audit_events` và log FreeRADIUS (`radacct` / log text), bắt buộc chứng minh đủ cặp bản tin **RADIUS Accounting `Start` (lúc mở mạng, kèm `Interim-Update` nếu bật) và `Stop` (lúc hết hạn/ngắt kết nối)** khớp **`Acct-Session-Id`** trong ngưỡng **UTC (`±5 giây`)**. | Pending | |
 
 ### Nhóm E — Kiểm thử tự động nội bộ, Tái lập độc lập & Rollback
 | Mã TC | Tình huống kiểm thử | Tiêu chuẩn đạt | Trạng thái | Link bằng chứng |

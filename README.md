@@ -2,7 +2,7 @@
 
 **CTIN Smart WiFi V1.0 (PoC)** — Giải pháp WiFi Marketing cho thuê theo dự án.
 
-> **Trạng thái hiện tại:** **Planning (`Draft — chờ Review #1 / PO Approval`)**. Bộ khung mã nguồn khởi tạo (`app/`, `tests/`, `nginx/`, `docker-compose.yml`) và việc cập nhật `PROJECT_CONTEXT` trên Google Drive chỉ được triển khai **sau khi qua Mốc Review #1 và có phê duyệt của PO**.
+> **Trạng thái hiện tại:** **Planning (`Draft — chờ Review #1 / PO Approval`)**. Hạ tầng Ubuntu Lab VM (`ubuntu-docker-lab`) đã hoàn tất điều kiện tiên quyết W1 (Python `3.14.4` + `~/.venv`, `pytest 9.2.0`, Docker Engine `29.10.1` non-root, Docker Compose `v5.8.1`, Git `2.53.0`, `Etc/UTC` + NTP active). Bộ khung mã nguồn khởi tạo (`app/`, `tests/`, `nginx/`, `docker-compose.yml`) và kích hoạt đồng hồ Entry Gate chỉ được triển khai **sau khi qua Mốc Review #1 và có phê duyệt của PO**.
 
 ---
 
@@ -20,7 +20,7 @@
   - **Nginx (`HTTPS 443`):** Reverse proxy kết thúc TLS, chuyển tiếp `X-Forwarded-For` và `X-Request-ID`.
   - **FastAPI Portal:** Tầng điều khiển lõi tích hợp qua giao diện `VendorAdapter` chuẩn hóa (**tuyệt đối không có `if vendor == ...` trong FastAPI**).
   - **PostgreSQL (Docker Private Network):** Không publish port ra ngoài host VM; lưu 4 bảng cốt lõi (`projects`, `deployment_sites`, `portal_sessions`, `audit_events`).
-  - **FreeRADIUS (tùy chọn `--profile radius`):** Lắng nghe `UDP 1812` (Auth) và `UDP 1813` (Accounting `Start`/`Stop`), tách biệt hoàn toàn khỏi Guest VLAN và chỉ mở cho mạng quản trị AP22/lab khi cấu hình RADIUS được xác minh & PO duyệt.
+  - **FreeRADIUS (tùy chọn `--profile radius`):** Lắng nghe `UDP 1812` (Auth, `RFC 2865`) và `UDP 1813` (Accounting `Start`/`Interim-Update`/`Stop`, `RFC 2866`), tách biệt hoàn toàn khỏi Guest VLAN và chỉ mở cho mạng quản trị AP22/lab khi cấu hình RADIUS được xác minh & PO duyệt.
 - **Multi-tenant phía máy chủ:** Resolve `(project_id, site_id)` từ bảng `deployment_sites` cho 2 cấu hình dự án mẫu giả lập (`proj-demo-a` / `site-a-lab-01`, `proj-demo-b` / `site-b-lab-02`); không tin tham số định danh do trình duyệt gửi.
 - **Chống Open Redirect:** Đích cấp quyền bắt buộc dùng scheme `https` và thuộc danh sách trắng `allowed_grant_hosts` của từng site.
 - **State Machine & Chống Replay nguyên tử:** Vòng đời `session_token` dùng một lần (`INIT` -> `CONSENTED` / `DECLINED` / `EXPIRED` / `ERROR`, và `GRANT_INITIATED`) được cập nhật nguyên tử trong PostgreSQL bằng `UPDATE ... WHERE status = 'INIT' AND expires_at > NOW()`.
@@ -39,6 +39,11 @@
 | [03-adapter-contract.md](./Planning/03-adapter-contract.md) | Hợp đồng `VendorAdapter`, đặc tả `hpe_instant_on` (AP22) & `mock` (dev-only), Ma trận hỗ trợ |
 | [04-test-matrix-and-acceptance.md](./Planning/04-test-matrix-and-acceptance.md) | Lab Inventory AP22, Test Matrix `TC-A..E`, đối chiếu log `UTC ±5s`, redaction & checklist PO |
 | [05-assumptions-and-open-questions.md](./Planning/05-assumptions-and-open-questions.md) | Các hạng mục chờ xác minh thực tế trên lab AP22 & PO duyệt, câu hỏi MVP & Risk Register |
+
+> **Tài liệu đồng hành trên Google Drive (`CTIN/`):**
+> - `README/PROJECT_CONTEXT.md` *(tài liệu ngữ cảnh sống của dự án)* & `Hướng Dẫn Thiết Lập Môi Trường & Làm Việc Với CTIN-Smart-WiFi.md`
+> - `Docs for Research/CTIN_SmartWiFi_Network_Fundamentals_and_AP22_Flow.md` + chuẩn tham chiếu `RFC 2865`, `RFC 2866`, `RFC 8908`, `RFC 8910`
+> - `Reports/CTIN_AP22_4_Component_Flow.png` *(sơ đồ 4 thành phần / 4 chặng / 13 bước)* & `Reports/Report_08.12.26.md` *(báo cáo tổng hợp chuẩn hóa Review #1)*
 
 ---
 

@@ -12,6 +12,9 @@ Bộ tài liệu này được lập làm **cơ sở thống nhất trước khi
 | :---: | :--- | :--- |
 | 1 | `CTIN_SmartWiFi_V1_Kickoff_PoC.pptx` (13 slide) | **Nguồn tham chiếu định hướng PoC:** Mục tiêu nghiên cứu, mô hình triển khai Lab VM, luồng captive portal, kế hoạch 6–8 tuần, phân công RACI, hồ sơ bàn giao và tiêu chí nghiệm thu `3/3` OS trên phần cứng thật. *(Cập nhật chuẩn hóa phần cứng PoC: dùng **HPE Networking Instant On Access Point AP22** qua adapter `hpe_instant_on`, kèm `mock` chỉ dùng nội bộ dev/test).* |
 | 2 | `Wifi Marketing solution for store_sent.pdf` (IWIFI PRO / Minh Anh MK / S-wifi, 35 trang) | **Nguồn tham chiếu mô hình thương mại & kiến trúc quy mô lớn:** Tham khảo kiến trúc 5 module (`CMS / Delivery / Analytics / RADIUS / NMS`), tách cổng `HTTPS 443` và `RADIUS 1812/1813`, quy trình triển khai 5 bước (`Brief -> Test Lab -> Test Small size -> Test Regional -> Connection`), mô hình kinh doanh `License` (100.000 VNĐ/AP/tháng) / `White-label` và quy trình phát hành UAT/Rollback. **Chỉ dùng để chuẩn hóa dữ liệu lót đường MVP và báo cáo đề xuất cho PO, không mở rộng phạm vi PoC.** |
+| 3 | `Docs for Research/` trên Google Drive (`CTIN_SmartWiFi_Network_Fundamentals_and_AP22_Flow.md`, `RFC 2865`, `RFC 2866`, `RFC 8908`, `RFC 8910`) | **Chuẩn giao thức & nền tảng mạng cho AP22:** Chuẩn hóa giao thức RADIUS Auth/Accounting (`UDP 1812/1813`: `Start` / `Interim-Update` / `Stop`, `Acct-Session-Id`), Captive Portal API (`RFC 8908`), DHCP Option 114 / IPv6 RA Option 37 (`RFC 8910`) và nền tảng 6 cơ chế mạng cho AP22. |
+| 4 | `Reports/CTIN_AP22_4_Component_Flow.png` & `Reports/Report_08.12.26.md` | **Sơ đồ luồng & báo cáo tiến độ chuẩn hóa Review #1:** Sơ đồ luồng 4 thành phần / 4 chặng / 13 bước trên AP22 và báo cáo tổng hợp chuẩn hóa Review #1 *(lưu ý: `Reports/Report_07.12.26.md` là bản lưu lịch sử ngày 07/12 trước khi chuẩn hóa AP22)*. |
+| 5 | `README/PROJECT_CONTEXT.md` & `Hướng Dẫn Thiết Lập Môi Trường & Làm Việc Với CTIN-Smart-WiFi.md` | **Ngữ cảnh sống & hướng dẫn vận hành Lab VM:** Tài liệu ngữ cảnh dự án sống và hướng dẫn thiết lập/vận hành máy ảo Lab Ubuntu (`ubuntu-docker-lab`). |
 
 ---
 
@@ -29,6 +32,6 @@ Bộ tài liệu này được lập làm **cơ sở thống nhất trước khi
 
 ## Nguyên tắc cập nhật tài liệu
 
-1. Mọi thay đổi về **phạm vi PoC**, **phương thức AAA trên AP22**, **khởi tạo mã nguồn (`app/`, `tests/`, `nginx/`, `docker-compose.yml`)**, cập nhật **`PROJECT_CONTEXT` trên Google Drive**, hoặc kích hoạt **Tuần 7–8 (Dự phòng)** phải được **Project Owner (PO)** phê duyệt tại mốc Review #1 / review tuần tương ứng trước khi thực hiện.
-2. Không chỉnh sửa các tài liệu tham chiếu hiện có trên Google Drive `CTIN/` (`CTIN_SmartWiFi_V1_Kickoff_PoC.pptx`, `Wifi Marketing solution for store_sent.pdf`, `PROJECT_CONTEXT`) khi chưa có PO sign-off.
+1. Mọi thay đổi về **phạm vi PoC**, **phương thức AAA trên AP22**, **khởi tạo mã nguồn (`app/`, `tests/`, `nginx/`, `docker-compose.yml`)**, hoặc kích hoạt **Tuần 7–8 (Dự phòng)** phải được **Project Owner (PO)** phê duyệt tại mốc Review #1 / review tuần tương ứng trước khi thực hiện.
+2. Không chỉnh sửa các tài liệu nguồn gốc bất biến trên Google Drive `CTIN/` (`CTIN_SmartWiFi_V1_Kickoff_PoC.pptx`, `Wifi Marketing solution for store_sent.pdf` và các tệp RFC PDF) khi chưa có PO sign-off. Các tài liệu ngữ cảnh sống (`README/PROJECT_CONTEXT.md`), hướng dẫn môi trường và báo cáo tiến độ trên Drive được cập nhật đồng bộ theo trạng thái mới nhất của repository và lab.
 3. Không lưu `.env`, mật khẩu thật, API key, token, thông tin định danh cá nhân (PII) hay địa chỉ MAC/IP thật của thiết bị khách vào bất kỳ tài liệu hoặc commit nào trong repository. Toàn bộ ví dụ cấu hình dự án và thiết bị đều sử dụng dữ liệu giả lập.

@@ -6,7 +6,7 @@ Tài liệu này mô tả kiến trúc triển khai trên Lab VM, ranh giới tr
 
 ## 1. Sơ đồ kiến trúc PoC (Control Plane vs Data Plane)
 
-Kiến trúc bám sát Slide 4 (`CTIN_SmartWiFi_V1_Kickoff_PoC.pptx`) và tích hợp ranh giới tách cổng `HTTPS 443` / `RADIUS 1812-1813` tham chiếu từ `Wifi Marketing solution for store_sent.pdf` (trang 21). Nhánh `FreeRADIUS` được đặt dưới dạng Docker Compose profile tùy chọn (`--profile radius`) để kích hoạt cho **HPE Networking Instant On Access Point AP22** sau khi xác minh thực tế phương thức AAA trên lab và được PO phê duyệt.
+Kiến trúc bám sát Slide 4 (`CTIN_SmartWiFi_V1_Kickoff_PoC.pptx`), tích hợp ranh giới tách cổng `HTTPS 443` / `RADIUS 1812-1813` tham chiếu từ `Wifi Marketing solution for store_sent.pdf` (trang 21), chuẩn giao thức `RFC 2865`/`RFC 2866` (RADIUS Auth/Accounting `1812/1813`), `RFC 8908`/`RFC 8910` (Captive Portal API & DHCP Option 114 / IPv6 RA Option 37) và sơ đồ 4 thành phần 13 bước (`CTIN/Reports/CTIN_AP22_4_Component_Flow.png`, `CTIN/Docs for Research/CTIN_SmartWiFi_Network_Fundamentals_and_AP22_Flow.md`). Nhánh `FreeRADIUS` được đặt dưới dạng Docker Compose profile tùy chọn (`--profile radius`) để kích hoạt cho **HPE Networking Instant On Access Point AP22** sau khi xác minh thực tế phương thức AAA trên lab và được PO phê duyệt.
 
 ```mermaid
 flowchart TD
@@ -39,9 +39,9 @@ flowchart TD
 ```
 
 ### Quy tắc cách ly mạng bắt buộc
-- **Guest VLAN:** Trước khi cấp quyền, khách chỉ được phép DNS, DHCP và `HTTPS 443` tới `Nginx` (cùng các domain tối thiểu trong `Allowed Domains` / walled garden bắt buộc của **AP22** nếu có). **Cấm tuyệt đối** Guest VLAN truy cập vào dải mạng nội bộ CTIN, SSH VM, PostgreSQL port, hoặc cổng RADIUS `1812/1813`.
+- **Guest VLAN:** Trước khi cấp quyền, khách chỉ được phép DNS, DHCP (hỗ trợ `RFC 8910` Option 114 / IPv6 RA Option 37 cho `RFC 8908` Captive Portal API nếu hạ tầng lab bật) và `HTTPS 443` tới `Nginx` (cùng các domain tối thiểu trong `Allowed Domains` / walled garden bắt buộc của **AP22** nếu có). **Cấm tuyệt đối** Guest VLAN truy cập vào dải mạng nội bộ CTIN, SSH VM, PostgreSQL port, hoặc cổng RADIUS `1812/1813`.
 - **Docker Private Network:** `PostgreSQL` chỉ lắng nghe trên bridge network nội bộ của Docker Compose, không publish port ra host VM.
-- **Tách riêng kênh AAA:** Khi bật `FreeRADIUS` (`--profile radius`), cổng UDP `1812` (Authentication) và `1813` (Accounting) chỉ nhận kết nối từ IP/subnet của **AP22** hoặc mạng quản trị lab, tuyệt đối không mở tới Guest VLAN.
+- **Tách riêng kênh AAA:** Khi bật `FreeRADIUS` (`--profile radius`), cổng UDP `1812` (Authentication, `RFC 2865`) và `1813` (Accounting `Start`/`Interim-Update`/`Stop`, `RFC 2866`) chỉ nhận kết nối từ IP/subnet của **AP22** hoặc mạng quản trị lab, tuyệt đối không mở tới Guest VLAN.
 
 ---
 
@@ -113,8 +113,8 @@ sequenceDiagram
    - Ngữ cảnh `(project_id, site_id, vendor)` **phải được resolve phía server** từ bảng ánh xạ `deployment_sites` trong PostgreSQL dựa trên định danh AP/SSID/entry point đã đăng ký trước.
    - Đích cấp quyền (như URL đích cấp quyền/xác thực của **HPE Networking Instant On AP22** hoặc adapter đã đăng ký) **phải vượt qua whitelist host/scheme** (`https` + `allowed_grant_hosts`) trong cấu hình để chống lỗ hổng **Open Redirect**.
    - Ngay ở lần tải trang đầu tiên (`GET /portal`), server lưu toàn bộ ngữ cảnh đã xác thực vào PostgreSQL dưới một **`session_token` ngẫu nhiên** (opaque token, chỉ dùng 1 lần, login TTL ngắn ví dụ 5 phút). Khi khách bấm nút, client chỉ gửi lại `session_token`, còn FastAPI đọc toàn bộ ngữ cảnh từ DB.
-2. **Xác nhận mở mạng thực tế:** FastAPI ghi `GRANT_INITIATED` khi phát lệnh/hành động cấp quyền cho khách, nhưng chỉ khẳng định cấp quyền thành công sau khi đối chiếu với log thiết bị mạng (HPE Instant On Cloud Portal / AP22) hoặc bản tin **RADIUS Accounting `Start`** (`Acct-Session-Id`).
-3. **Xử lý hết hạn phiên mạng (Network Session Expiry):** Khi hết thời gian sử dụng Internet đã cấp (ví dụ 15–30 phút trong lab), **AP22** chủ động thu hồi quyền và đưa khách về trạng thái pre-auth (chặn Internet, buộc mở lại trang chào cho phiên mới; kèm bản tin **RADIUS Accounting `Stop`** nếu bật RADIUS).
+2. **Xác nhận mở mạng thực tế:** FastAPI ghi `GRANT_INITIATED` khi phát lệnh/hành động cấp quyền cho khách, nhưng chỉ khẳng định cấp quyền thành công sau khi đối chiếu với log thiết bị mạng (HPE Instant On Cloud Portal / AP22) hoặc bản tin **RADIUS Accounting `Start`** (`Acct-Session-Id`, `RFC 2866`).
+3. **Xử lý hết hạn phiên mạng (Network Session Expiry):** Khi hết thời gian sử dụng Internet đã cấp (ví dụ 15–30 phút trong lab), **AP22** chủ động thu hồi quyền và đưa khách về trạng thái pre-auth (chặn Internet, buộc mở lại trang chào cho phiên mới; kèm bản tin **RADIUS Accounting `Interim-Update` (nếu bật) và `Stop`** theo `RFC 2866` nếu bật RADIUS).
 
 ---
 
