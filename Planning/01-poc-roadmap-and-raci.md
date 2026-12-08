@@ -12,7 +12,7 @@ Tài liệu này cụ thể hóa kế hoạch nghiên cứu PoC 6–8 tuần cho
 
 Ngay đầu Tuần 1, nhóm phải làm rõ và trình PO chốt 5 điểm sau:
 - Đối chiếu 2 tài liệu baseline gốc (**PRD/SRS** và **Product Backlog V1.0**) với phần tóm tắt trong kickoff.
-- Kiểm tra thực trạng mã mẫu `v0.1.0-poc` từ Sprint 1 (ghi nhận tại thời điểm lập kế hoạch, repo chưa có mã nguồn triển khai; việc khởi tạo khung code `app/`, `tests/`, `nginx/`, `docker-compose.yml` và cập nhật `PROJECT_CONTEXT` trên Google Drive chỉ thực hiện **sau Review #1 / phê duyệt của PO**).
+- Kiểm tra thực trạng mã mẫu `v0.1.0-poc` từ Sprint 1 (ghi nhận tại thời điểm lập kế hoạch, repo chưa có mã nguồn triển khai và Ubuntu Lab VM `ubuntu-docker-lab` đã sẵn sàng điều kiện tiên quyết W1; việc khởi tạo khung code `app/`, `tests/`, `nginx/`, `docker-compose.yml` chỉ thực hiện **sau Review #1 / phê duyệt của PO**).
 - Chốt số lượng nhân sự Dev tham gia thực tế (**1 Dev** hay **2 Dev**).
 - Chốt bộ **2 cấu hình dự án mẫu giả lập** (`proj-demo-a`, `proj-demo-b` — dữ liệu hoàn toàn không phải dữ liệu thật của khách hàng).
 - **PO ký duyệt (`sign-off`)** chuẩn hóa phần cứng mục tiêu PoC là **HPE Networking Instant On Access Point AP22** (`hpe_instant_on`) kèm `mock` adapter (chỉ dùng cho phát triển/kiểm thử cục bộ).
@@ -43,16 +43,16 @@ Tài liệu tham chiếu thương mại (`Wifi Marketing solution for store_sent
     * Kiểm tra hiện trạng repository (xác nhận chưa có `v0.1.0-poc`; giữ nguyên chưa khởi tạo code cho tới khi qua Review #1 / PO duyệt).
     * Thiết kế **PostgreSQL Schema mức PoC** gồm `projects`, `deployment_sites`, `portal_sessions` (vòng đời `INIT -> CONSENTED / DECLINED -> GRANT_INITIATED -> EXPIRED / ERROR`, cập nhật nguyên tử `WHERE status = 'INIT' AND expires_at > NOW()`) và `audit_events` (lót sẵn event types chuẩn cho cả đối chiếu log PoC lẫn tính `Impression / Click / CTR` ở MVP), kèm bộ seed dữ liệu giả lập cho `proj-demo-a` và `proj-demo-b`.
     * Soạn thảo và chuẩn hóa **Hợp đồng Adapter (`VendorAdapter`)** cho `hpe_instant_on` + `mock` (dev-only), tách rời hoàn toàn logic lõi Portal khỏi đặc thù từng hãng (giữ interface đủ tổng quát để sau PoC mở rộng thêm các hãng khác như Ruckus/UniFi/MikroTik mà không sửa state machine lõi).
-  * **Network:** Kiểm kê **HPE Networking Instant On Access Point AP22** (SKU/revision, firmware, chế độ quản lý trên HPE Instant On Cloud Portal — `Private Network Mode` hay `Router Mode`), dựng topology lab (Guest SSID/VLAN riêng, DHCP/DNS, Firewall cô lập hoàn toàn mạng nội bộ/DB/RADIUS `1812/1813`, cấu hình `Allowed Domains` walled garden chỉ cho phép `HTTPS 443` tới Lab VM).
+  * **Network (Anh Nam):** Kiểm kê **HPE Networking Instant On Access Point AP22** (SKU/revision, firmware, chế độ quản lý trên HPE Instant On Cloud Portal — `Private Network Mode` hay `Router Mode`), dựng topology lab (Guest SSID/VLAN riêng, DHCP/DNS — kèm `RFC 8908/8910` nếu hạ tầng lab bật, Firewall cô lập hoàn toàn mạng nội bộ/DB/RADIUS `1812/1813` theo `RFC 2865/2866`, cấu hình `Allowed Domains` walled garden chỉ cho phép `HTTPS 443` tới Lab VM).
   * **PO:** Bàn giao 2 tài liệu baseline gốc (PRD/SRS & Backlog V1.0), cấp quyền truy cập lab/HPE Instant On Cloud Portal, duyệt bộ dữ liệu 2 dự án giả lập và chuẩn bị ký duyệt phạm vi phần cứng AP22.
 
 * **Tuần 2 — Chuẩn bị Lab VM & Xác minh thực tế AP22 (Lab Verification):**
-  * **Network + Dev:** **Xác minh thực tế trên lab AP22 (`lab-verified`)** các thông số thật: luồng External Captive Portal và phương thức AAA (RADIUS `UDP 1812/1813` + Accounting `Start`/`Stop` vs cơ chế browser-driven khả dụng trên firmware AP22), tên tham số redirect thực tế, `Allowed Domains`, thời lượng session timeout, khả năng xuất log trên HPE Instant On Cloud Portal / AP22, và xác nhận tắt hoàn toàn mọi cấu hình *fail-open / bypass*.
-  * **Dev 1:** Xác minh điều kiện Lab VM Ubuntu (`Docker Compose`, `pytest`, đồng bộ `timedatectl status` ở `Etc/UTC` + NTP active để đối chiếu log `±5s`), phương án chứng chỉ TLS/HTTPS qua Nginx bảo đảm Captive Network Assistant (CNA) trên iOS/Android/Windows không chặn; cùng Network chốt **Ma trận kiểm thử (`Test Matrix`)**.
+  * **Network (Anh Nam) + Dev:** **Xác minh thực tế trên lab AP22 (`lab-verified`)** các thông số thật: luồng External Captive Portal và phương thức AAA (RADIUS `UDP 1812/1813` + Accounting `Start`/`Interim-Update`/`Stop` theo `RFC 2865/2866` vs cơ chế browser-driven khả dụng trên firmware AP22; kiểm tra `RFC 8908/8910` nếu hạ tầng lab bật), tên tham số redirect thực tế, `Allowed Domains`, thời lượng session timeout, khả năng xuất log trên HPE Instant On Cloud Portal / AP22, và xác nhận tắt hoàn toàn mọi cấu hình *fail-open / bypass*.
+  * **Dev 1:** **Đã xác minh điều kiện tiên quyết Lab VM Ubuntu (`ubuntu-docker-lab`):** Python `3.14.4` + `~/.venv`, `pytest 9.2.0`, Docker Engine `29.10.1` (non-root), Docker Compose `v5.8.1`, Git `2.53.0` và `timedatectl status` (`Time zone: Etc/UTC`, `NTP service: active`, `System clock synchronized: yes` cho đối chiếu log `±5s`); việc còn lại trước Review #1 là bổ sung thông số OS distro/CPU/RAM/Disk vào Inventory (`Planning/04`), chốt phương án chứng chỉ TLS/HTTPS qua Nginx bảo đảm Captive Network Assistant (CNA) trên iOS/Android/Windows không chặn, và cùng `Network (Anh Nam)` chốt **Ma trận kiểm thử (`Test Matrix`)**.
 
 > **Mốc Review #1 (Cuối Tuần 2 — Gate "Lab sẵn sàng & Chốt thiết kế"):**
 > - PO ký duyệt bộ tài liệu `Planning/01..05`, kết quả xác minh thực tế trên **HPE Networking Instant On AP22** (`lab-verified`), phương án AAA cho `hpe_instant_on`, `Adapter Contract` và `Test Matrix`.
-> - **Mở cổng triển khai mã nguồn:** Ngay sau khi PO phê duyệt tại Review #1, nhóm mới được phép khởi tạo cấu trúc mã nguồn PoC (`app/`, `tests/`, `nginx/`, `docker-compose.yml`), triển khai `mock` adapter + `pytest`, và cập nhật `PROJECT_CONTEXT` trên Google Drive.
+> - **Mở cổng triển khai mã nguồn:** Ngay sau khi PO phê duyệt tại Review #1, nhóm mới được phép khởi tạo cấu trúc mã nguồn PoC (`app/`, `tests/`, `nginx/`, `docker-compose.yml`) và triển khai `mock` adapter + `pytest`.
 
 ---
 
@@ -118,7 +118,7 @@ Chỉ kích hoạt Tuần 7–8 khi xảy ra một trong các tình huống sau 
 
 Ký hiệu: **R** (*Responsible* — Thực thi chính) · **A** (*Accountable* — Phê duyệt/Chịu trách nhiệm cuối) · **C** (*Consulted* — Phối hợp/Tham vấn) · **I** (*Informed* — Cập nhật thông tin).
 
-| Đầu việc chính | Dev 1 (Software Lead) | Dev 2 (nếu có) | Network | PO |
+| Đầu việc chính | Dev 1 (Software Lead) | Dev 2 (nếu có) | Network (Anh Nam) | PO |
 | :--- | :---: | :---: | :---: | :---: |
 | Đối chiếu baseline, chốt phạm vi AP22 & Entry Gate | C | I | C | **A / R** |
 | Thiết kế kiến trúc Portal, DB Schema, Adapter Contract | **R** | C | C | **A** |
