@@ -38,7 +38,7 @@ def _fail_closed_response(
     message: str,
 ) -> Response:
     if _wants_json(request):
-        return JSONResponse(
+        response: Response = JSONResponse(
             status_code=status_code,
             content={
                 "status": "error",
@@ -46,15 +46,19 @@ def _fail_closed_response(
                 "message": message,
             },
         )
-    return templates.TemplateResponse(
-        request=request,
-        name="error.html",
-        context={
-            "error_code": error_code,
-            "message": message,
-        },
-        status_code=status_code,
-    )
+    else:
+        response = templates.TemplateResponse(
+            request=request,
+            name="error.html",
+            context={
+                "error_code": error_code,
+                "message": message,
+            },
+            status_code=status_code,
+        )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return response
 
 
 def create_app(

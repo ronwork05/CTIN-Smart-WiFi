@@ -29,6 +29,12 @@ def _wants_json(request: Request) -> bool:
     return "application/json" in accept.lower()
 
 
+def _no_store(response: Response) -> Response:
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
 @router.get("/portal")
 def portal_entry_default(request: Request) -> Response:
     """Handle captive portal entry using the configured default vendor adapter."""
@@ -55,24 +61,28 @@ def _render_portal_entry(request: Request, vendor_code: str) -> Response:
         )
 
     if _wants_json(request):
-        return JSONResponse(
-            status_code=200,
-            content={
-                "session_id": str(entry_result.session_id),
-                "session_token": entry_result.session_token,
-                "vendor": entry_result.vendor,
-                "project_code": entry_result.project_code,
-                "site_code": entry_result.site_code,
-                "portal_title": entry_result.portal_title,
-                "site_name": entry_result.site_name,
-            },
+        return _no_store(
+            JSONResponse(
+                status_code=200,
+                content={
+                    "session_id": str(entry_result.session_id),
+                    "session_token": entry_result.session_token,
+                    "vendor": entry_result.vendor,
+                    "project_code": entry_result.project_code,
+                    "site_code": entry_result.site_code,
+                    "portal_title": entry_result.portal_title,
+                    "site_name": entry_result.site_name,
+                },
+            )
         )
 
-    return templates.TemplateResponse(
-        request=request,
-        name="portal.html",
-        context={"entry": entry_result},
-        status_code=200,
+    return _no_store(
+        templates.TemplateResponse(
+            request=request,
+            name="portal.html",
+            context={"entry": entry_result},
+            status_code=200,
+        )
     )
 
 
@@ -96,46 +106,54 @@ def portal_decision(
 
     if result.outcome == "declined":
         if _wants_json(request):
-            return JSONResponse(
-                status_code=200,
-                content={
-                    "status": "declined",
-                    "session_id": str(result.session_id),
-                    "message_code": (
-                        result.decline_action.message_code
-                        if result.decline_action
-                        else "GUEST_DECLINED"
-                    ),
-                },
+            return _no_store(
+                JSONResponse(
+                    status_code=200,
+                    content={
+                        "status": "declined",
+                        "session_id": str(result.session_id),
+                        "message_code": (
+                            result.decline_action.message_code
+                            if result.decline_action
+                            else "GUEST_DECLINED"
+                        ),
+                    },
+                )
             )
-        return templates.TemplateResponse(
-            request=request,
-            name="declined.html",
-            context={"result": result},
-            status_code=200,
+        return _no_store(
+            templates.TemplateResponse(
+                request=request,
+                name="declined.html",
+                context={"result": result},
+                status_code=200,
+            )
         )
 
     grant_action = result.grant_action
     assert grant_action is not None
 
     if grant_action.action_type == "HTTP_REDIRECT" and grant_action.redirect_url:
-        return RedirectResponse(url=grant_action.redirect_url, status_code=302)
+        return _no_store(RedirectResponse(url=grant_action.redirect_url, status_code=302))
 
     if grant_action.action_type == "HTML_FORM_POST" and grant_action.form_action_url:
-        return templates.TemplateResponse(
-            request=request,
-            name="grant_form.html",
-            context={"grant_action": grant_action},
-            status_code=200,
+        return _no_store(
+            templates.TemplateResponse(
+                request=request,
+                name="grant_form.html",
+                context={"grant_action": grant_action},
+                status_code=200,
+            )
         )
 
     # RADIUS_AUTH or non-redirect grant action
-    return JSONResponse(
-        status_code=200,
-        content={
-            "status": "grant_initiated",
-            "action_type": grant_action.action_type,
-            "session_id": str(result.session_id),
-            "correlation_key": grant_action.correlation_key,
-        },
+    return _no_store(
+        JSONResponse(
+            status_code=200,
+            content={
+                "status": "grant_initiated",
+                "action_type": grant_action.action_type,
+                "session_id": str(result.session_id),
+                "correlation_key": grant_action.correlation_key,
+            },
+        )
     )

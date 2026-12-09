@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+import uuid
 
 import pytest
 from sqlalchemy import select, update
@@ -15,6 +16,7 @@ from app.db.repositories import PortalRepository, TransitionOutcome
 from app.db.state_machine import (
     InvalidStateTransitionError,
     assert_valid_transition,
+    build_atomic_expire_init_stmt,
     build_atomic_init_transition_stmt,
 )
 from app.services.portal_service import PortalService
@@ -50,6 +52,18 @@ def test_postgres_atomic_sql_contains_status_init_and_expires_gt_now() -> None:
     assert "UPDATE portal_sessions" in compiled
     assert "portal_sessions.status =" in compiled
     assert "portal_sessions.expires_at > now()" in compiled
+
+
+def test_postgres_expiry_sql_uses_db_now_clock() -> None:
+    stmt = build_atomic_expire_init_stmt(
+        session_id=uuid.uuid4(),
+        now_utc=datetime.now(timezone.utc),
+        is_postgres=True,
+    )
+    compiled = str(stmt.compile(dialect=postgresql.dialect()))
+    assert "UPDATE portal_sessions" in compiled
+    assert "portal_sessions.status =" in compiled
+    assert "portal_sessions.expires_at <= now()" in compiled
 
 
 def test_happy_path_init_to_grant_initiated_and_multi_tenant(

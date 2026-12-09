@@ -52,6 +52,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     networks:
       - edge_net
       - internal_db_net
@@ -69,6 +75,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./app/db/sql/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./app/db/sql/002_seed_demo.sql:/docker-entrypoint-initdb.d/002_seed_demo.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ctin_portal} -d ${POSTGRES_DB:-ctin_smart_wifi}"]
       interval: 5s

@@ -219,3 +219,109 @@ def test_database_outage_returns_fail_closed_503(app_instance) -> None:
             assert "location" not in decision.headers
     finally:
         app_instance.state.session_factory = original_factory
+
+
+def test_decision_and_unknown_vendor_errors_record_audit_events_without_leaking_token(
+    client,
+) -> None:
+    resp_vendor = client.get(
+        "/portal/nonexistent_vendor",
+        params={"ap_id": "mock-ap-01", "grant_url": "https://mock-ap.local/grant"},
+        follow_redirects=False,
+    )
+    assert resp_vendor.status_code == 503
+    assert "location" not in resp_vendor.headers
+
+    resp_missing_tok = client.post(
+        "/portal/decision",
+        data={"session_token": "", "decision": "consent"},
+        follow_redirects=False,
+    )
+    assert resp_missing_tok.status_code == 400
+    assert "location" not in resp_missing_tok.headers
+
+    resp_bad_decision = client.post(
+        "/portal/decision",
+        data={"session_token": "some-tok", "decision": "invalid"},
+        follow_redirects=False,
+    )
+    assert resp_bad_decision.status_code == 400
+    assert "location" not in resp_bad_decision.headers
+
+    unknown_token = "secret-unknown-tok-123"
+    resp_unknown_tok = client.post(
+        "/portal/decision",
+        data={"session_token": unknown_token, "decision": "consent"},
+        follow_redirects=False,
+    )
+    assert resp_unknown_tok.status_code == 403
+    assert "location" not in resp_unknown_tok.headers
+
+    session_factory = client.app.state.session_factory
+    with session_factory() as db:
+        errors = list(
+            db.scalars(
+                select(AuditEvent)
+                .where(AuditEvent.event_type == AuditEventType.ERROR.value)
+                .order_by(AuditEvent.id.asc())
+            )
+        )
+        codes = {ev.metadata_json.get("error_code") for ev in errors}
+        assert {
+            "unknown_vendor",
+            "missing_session_token",
+            "invalid_decision",
+            "invalid_session",
+        }.issubset(codes)
+        for ev in errors:
+            assert unknown_token not in str(ev.metadata_json)
+
+
+def test_portal_responses_set_no_store_cache_headers(client) -> None:
+    entry_resp = client.get(
+        "/portal",
+        params={"ap_id": "mock-ap-01", "grant_url": "https://mock-ap.local/grant"},
+        follow_redirects=False,
+    )
+    assert entry_resp.status_code == 200
+    assert entry_resp.headers.get("cache-control") == "no-store"
+    assert entry_resp.headers.get("pragma") == "no-cache"
+    token_consent = extract_session_token(entry_resp.text)
+
+    consent_resp = client.post(
+        "/portal/decision",
+        data={"session_token": token_consent, "decision": "consent"},
+        follow_redirects=False,
+    )
+    assert consent_resp.status_code == 302
+    assert consent_resp.headers.get("cache-control") == "no-store"
+
+    entry_decline = client.get(
+        "/portal",
+        params={"ap_id": "mock-ap-01", "grant_url": "https://mock-ap.local/grant"},
+        follow_redirects=False,
+    )
+    token_decline = extract_session_token(entry_decline.text)
+    decline_resp = client.post(
+        "/portal/decision",
+        data={"session_token": token_decline, "decision": "decline"},
+        follow_redirects=False,
+    )
+    assert decline_resp.status_code == 200
+    assert decline_resp.headers.get("cache-control") == "no-store"
+
+    err_400 = client.post(
+        "/portal/decision",
+        data={"session_token": "", "decision": "consent"},
+        follow_redirects=False,
+    )
+    assert err_400.status_code == 400
+    assert err_400.headers.get("cache-control") == "no-store"
+
+    err_403 = client.post(
+        "/portal/decision",
+        data={"session_token": "unknown-tok", "decision": "consent"},
+        follow_redirects=False,
+    )
+    assert err_403.status_code == 403
+    assert err_403.headers.get("cache-control") == "no-store"

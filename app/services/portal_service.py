@@ -78,8 +78,27 @@ class PortalService:
         request_id: str | None = None,
     ) -> PortalEntryResult:
         """Parse entry params via VendorAdapter, resolve tenant server-side, create INIT session."""
-        adapter: VendorAdapter = self._registry.get(vendor_code)
         os_fallback = detect_os_family(headers.get("user-agent") or headers.get("User-Agent"))
+        try:
+            adapter: VendorAdapter = self._registry.get(vendor_code)
+        except AdapterError as exc:
+            safe_vendor = (vendor_code or "unknown").strip()[:64] or "unknown"
+            self._repo.record_audit_best_effort(
+                vendor=safe_vendor,
+                event_type=AuditEventType.ERROR,
+                os_family=os_fallback,
+                metadata_json={"error_code": exc.error_code, "stage": "resolve_adapter"},
+            )
+            logger.warning(
+                "Portal entry rejected due to unregistered vendor adapter",
+                extra={
+                    "event": "portal_adapter_error",
+                    "vendor": safe_vendor,
+                    "error_code": exc.error_code,
+                    "request_id": request_id,
+                },
+            )
+            raise
 
         try:
             entry = adapter.parse_entry_request(query_params, headers)
@@ -122,6 +141,8 @@ class PortalService:
                 extra={
                     "event": "portal_site_not_found",
                     "vendor": adapter.vendor_code,
+                    "ap_mac": entry.ap_identifier,
+                    "client_mac_hash": client_mac_hash,
                     "error_code": "site_not_found",
                     "request_id": request_id,
                 },
@@ -155,6 +176,8 @@ class PortalService:
                     "vendor": adapter.vendor_code,
                     "project_code": project.code,
                     "site_code": site.site_code,
+                    "ap_mac": entry.ap_identifier,
+                    "client_mac_hash": client_mac_hash,
                     "error_code": exc.error_code,
                     "request_id": request_id,
                 },
@@ -196,6 +219,8 @@ class PortalService:
                 "vendor": adapter.vendor_code,
                 "project_code": project.code,
                 "site_code": site.site_code,
+                "ap_mac": entry.ap_identifier,
+                "client_mac_hash": client_mac_hash,
                 "request_id": request_id,
             },
         )
@@ -223,6 +248,22 @@ class PortalService:
         """Atomically transition INIT -> CONSENTED/DECLINED and build vendor action."""
         clean_token = (session_token or "").strip()
         if not clean_token:
+            self._repo.record_audit_best_effort(
+                vendor="unknown",
+                event_type=AuditEventType.ERROR,
+                metadata_json={
+                    "error_code": "missing_session_token",
+                    "stage": "handle_decision",
+                },
+            )
+            logger.warning(
+                "Decision rejected due to missing session token (Fail-Closed)",
+                extra={
+                    "event": "portal_decision_validation_error",
+                    "error_code": "missing_session_token",
+                    "request_id": request_id,
+                },
+            )
             raise AdapterValidationError(
                 "missing_session_token",
                 "Session token is required.",
@@ -230,6 +271,22 @@ class PortalService:
 
         clean_decision = (decision or "").strip().lower()
         if clean_decision not in {"consent", "decline"}:
+            self._repo.record_audit_best_effort(
+                vendor="unknown",
+                event_type=AuditEventType.ERROR,
+                metadata_json={
+                    "error_code": "invalid_decision",
+                    "stage": "handle_decision",
+                },
+            )
+            logger.warning(
+                "Decision rejected due to invalid decision value (Fail-Closed)",
+                extra={
+                    "event": "portal_decision_validation_error",
+                    "error_code": "invalid_decision",
+                    "request_id": request_id,
+                },
+            )
             raise AdapterValidationError(
                 "invalid_decision",
                 "Decision must be 'consent' or 'decline'.",
@@ -244,6 +301,14 @@ class PortalService:
         )
 
         if transition.outcome == TransitionOutcome.NOT_FOUND:
+            self._repo.record_audit_best_effort(
+                vendor="unknown",
+                event_type=AuditEventType.ERROR,
+                metadata_json={
+                    "error_code": "invalid_session",
+                    "stage": "handle_decision",
+                },
+            )
             logger.warning(
                 "Decision attempted for unknown session token (Fail-Closed)",
                 extra={
@@ -265,6 +330,8 @@ class PortalService:
                     "event": "portal_session_expired",
                     "session_id": str(transition.session.id),
                     "vendor": transition.session.vendor,
+                    "ap_mac": transition.session.ap_mac,
+                    "client_mac_hash": transition.session.client_mac_hash,
                     "error_code": "session_expired",
                     "request_id": request_id,
                 },
@@ -282,6 +349,8 @@ class PortalService:
                     "event": "portal_session_replay",
                     "session_id": str(transition.session.id),
                     "vendor": transition.session.vendor,
+                    "ap_mac": transition.session.ap_mac,
+                    "client_mac_hash": transition.session.client_mac_hash,
                     "error_code": "session_replay",
                     "request_id": request_id,
                 },
@@ -339,6 +408,8 @@ class PortalService:
                     "vendor": portal_session.vendor,
                     "project_code": project.code,
                     "site_code": site.site_code,
+                    "ap_mac": portal_session.ap_mac,
+                    "client_mac_hash": portal_session.client_mac_hash,
                     "request_id": request_id,
                 },
             )
@@ -418,6 +489,8 @@ class PortalService:
                     "vendor": portal_session.vendor,
                     "project_code": project.code,
                     "site_code": site.site_code,
+                    "ap_mac": portal_session.ap_mac,
+                    "client_mac_hash": portal_session.client_mac_hash,
                     "request_id": request_id,
                 },
             )
@@ -440,6 +513,8 @@ class PortalService:
                     "vendor": portal_session.vendor,
                     "project_code": project.code,
                     "site_code": site.site_code,
+                    "ap_mac": portal_session.ap_mac,
+                    "client_mac_hash": portal_session.client_mac_hash,
                     "error_code": exc.error_code,
                     "request_id": request_id,
                 },
@@ -457,6 +532,8 @@ class PortalService:
                     "vendor": portal_session.vendor,
                     "project_code": project.code,
                     "site_code": site.site_code,
+                    "ap_mac": portal_session.ap_mac,
+                    "client_mac_hash": portal_session.client_mac_hash,
                     "error_code": "grant_unexpected_error",
                     "request_id": request_id,
                 },

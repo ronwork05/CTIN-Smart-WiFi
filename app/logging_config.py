@@ -84,7 +84,15 @@ class UtcJsonFormatter(logging.Formatter):
             "request_id": getattr(record, "request_id", None),
         }
 
-        for optional_key in ("vendor", "project_code", "site_code", "error_code", "status_code"):
+        for optional_key in (
+            "vendor",
+            "project_code",
+            "site_code",
+            "ap_mac",
+            "client_mac_hash",
+            "error_code",
+            "status_code",
+        ):
             val = getattr(record, optional_key, None)
             if val is not None:
                 payload[optional_key] = val

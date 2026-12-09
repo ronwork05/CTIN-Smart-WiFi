@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from typing import Mapping
 
@@ -79,6 +80,28 @@ def build_atomic_init_transition_stmt(
         )
         .values(
             status=target_status.value,
+            decided_at=db_now,
+        )
+    )
+
+
+def build_atomic_expire_init_stmt(
+    session_id: uuid.UUID,
+    now_utc: datetime,
+    is_postgres: bool,
+) -> Update:
+    """Build atomic UPDATE moving an expired INIT session to EXPIRED using DB clock on PG."""
+    assert_valid_transition(SessionStatus.INIT, SessionStatus.EXPIRED)
+    db_now = func.now() if is_postgres else now_utc
+    return (
+        update(PortalSession)
+        .where(
+            PortalSession.id == session_id,
+            PortalSession.status == SessionStatus.INIT.value,
+            PortalSession.expires_at <= db_now,
+        )
+        .values(
+            status=SessionStatus.EXPIRED.value,
             decided_at=db_now,
         )
     )

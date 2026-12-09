@@ -102,3 +102,27 @@ def test_db_check_constraints_reject_invalid_status_event_and_ttl(db_session) ->
     with pytest.raises(IntegrityError):
         db_session.commit()
     db_session.rollback()
+
+
+def test_docker_compose_and_nginx_enforce_isolation_sql_init_and_fail_closed() -> None:
+    root = Path(__file__).resolve().parent.parent
+    compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "./app/db/sql/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro" in compose
+    assert "./app/db/sql/002_seed_demo.sql:/docker-entrypoint-initdb.d/002_seed_demo.sql:ro" in compose
+    assert "internal: true" in compose
+    assert 'profiles: ["radius"]' in compose
+    assert "healthcheck:" in compose
+    assert "http://127.0.0.1:8000/healthz" in compose
+
+    # Ensure postgres service has no published ports block
+    pg_section = compose.split("  postgres:", 1)[1].split("  freeradius:", 1)[0]
+    assert "ports:" not in pg_section
+
+    nginx_portal = (root / "nginx" / "conf.d" / "portal.conf").read_text(encoding="utf-8")
+    assert "TLSv1.2 TLSv1.3" in nginx_portal
+    assert "X-Forwarded-For" in nginx_portal
+    assert "X-Request-ID" in nginx_portal
+    assert "proxy_redirect off;" in nginx_portal
+    assert "proxy_intercept_errors on;" in nginx_portal
+    assert "return 503" in nginx_portal
+    assert 'Cache-Control "no-store"' in nginx_portal

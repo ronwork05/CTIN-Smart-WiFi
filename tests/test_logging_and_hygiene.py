@@ -85,3 +85,53 @@ def test_raw_client_mac_is_never_persisted_in_db(client) -> None:
         for ev in events:
             assert ev.client_mac_hash == session.client_mac_hash
             assert raw_mac not in json.dumps(ev.metadata_json)
+
+
+def test_portal_service_logs_include_client_mac_hash_and_ap_mac_without_raw_mac(client) -> None:
+    raw_mac = "02:aa:bb:cc:dd:ee"
+    records: list[str] = []
+
+    class _CaptureHandler(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(self.format(record))
+
+    handler = _CaptureHandler()
+    handler.setFormatter(UtcJsonFormatter())
+    service_logger = logging.getLogger("ctin.portal.service")
+    service_logger.addHandler(handler)
+    service_logger.setLevel(logging.INFO)
+    try:
+        entry_resp = client.get(
+            "/portal",
+            params={
+                "ap_id": "mock-ap-01",
+                "grant_url": "https://mock-ap.local/grant",
+                "client_mac": raw_mac,
+                "session_ref": "log-mac-01",
+            },
+        )
+        assert entry_resp.status_code == 200
+        token = extract_session_token(entry_resp.text)
+
+        decision_resp = client.post(
+            "/portal/decision",
+            data={"session_token": token, "decision": "consent"},
+            follow_redirects=False,
+        )
+        assert decision_resp.status_code == 302
+    finally:
+        service_logger.removeHandler(handler)
+
+    parsed_logs = [json.loads(line) for line in records]
+    assert len(parsed_logs) >= 2
+    events_by_name = {item["event"]: item for item in parsed_logs}
+    assert "portal_impression" in events_by_name
+    assert "portal_grant_initiated" in events_by_name
+
+    for ev_name in ("portal_impression", "portal_grant_initiated"):
+        item = events_by_name[ev_name]
+        assert item["timestamp_utc"].endswith("Z")
+        assert item["session_id"]
+        assert item["ap_mac"] == "mock-ap-01"
+        assert item["client_mac_hash"].startswith("sha256:")
+        assert raw_mac not in json.dumps(item)

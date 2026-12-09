@@ -22,6 +22,7 @@ from app.db.models import (
 )
 from app.db.state_machine import (
     assert_valid_transition,
+    build_atomic_expire_init_stmt,
     build_atomic_init_transition_stmt,
 )
 
@@ -180,16 +181,13 @@ class PortalRepository:
         if existing is None:
             return AtomicTransitionResult(outcome=TransitionOutcome.NOT_FOUND)
 
-        if existing.status == SessionStatus.INIT.value and existing.expires_at <= effective_now:
-            assert_valid_transition(SessionStatus.INIT, SessionStatus.EXPIRED)
-            exp_res = self._db.execute(
-                update(PortalSession)
-                .where(
-                    PortalSession.id == existing.id,
-                    PortalSession.status == SessionStatus.INIT.value,
-                )
-                .values(status=SessionStatus.EXPIRED.value, decided_at=effective_now)
+        if existing.status == SessionStatus.INIT.value:
+            exp_stmt = build_atomic_expire_init_stmt(
+                session_id=existing.id,
+                now_utc=effective_now,
+                is_postgres=self._is_postgres(),
             )
+            exp_res = self._db.execute(exp_stmt)
             if exp_res.rowcount == 1:
                 self._db.add(
                     AuditEvent(
@@ -206,9 +204,10 @@ class PortalRepository:
                     )
                 )
                 self._db.commit()
+                refreshed_expired = self._db.get(PortalSession, existing.id)
                 return AtomicTransitionResult(
                     outcome=TransitionOutcome.EXPIRED,
-                    session=existing,
+                    session=refreshed_expired or existing,
                     current_status=SessionStatus.EXPIRED.value,
                 )
             self._db.commit()

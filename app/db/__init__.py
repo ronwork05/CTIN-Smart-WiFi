@@ -20,6 +20,7 @@ from app.db.state_machine import (
     ALLOWED_TRANSITIONS,
     InvalidStateTransitionError,
     assert_valid_transition,
+    build_atomic_expire_init_stmt,
     build_atomic_init_transition_stmt,
     is_valid_transition,
 )
@@ -38,6 +39,7 @@ __all__ = [
     "SessionStatus",
     "TransitionOutcome",
     "assert_valid_transition",
+    "build_atomic_expire_init_stmt",
     "build_atomic_init_transition_stmt",
     "create_engine_from_url",
     "create_session_factory",
