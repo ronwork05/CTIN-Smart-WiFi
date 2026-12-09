@@ -1,0 +1,101 @@
+# CTIN Smart WiFi V1.0 (PoC) — Docker Compose Stack
+# Usage:
+#   Standard PoC stack (Nginx HTTPS 443 + FastAPI + Private PostgreSQL):
+#     docker compose up -d --build
+#   With optional FreeRADIUS profile (ONLY after lab verification & PO approval):
+#     docker compose --profile radius up -d --build
+
+networks:
+  edge_net:
+    driver: bridge
+  internal_db_net:
+    driver: bridge
+    internal: true  # Isolates PostgreSQL from host/external network
+
+volumes:
+  postgres_data:
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: ctin-nginx
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+    ports:
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      - fastapi-portal
+    networks:
+      - edge_net
+
+  fastapi-portal:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ctin-fastapi-portal
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      APP_ENV: ${APP_ENV:-development}
+      DEFAULT_VENDOR: ${DEFAULT_VENDOR:-mock}
+      ENABLE_MOCK_AP_ENDPOINT: ${ENABLE_MOCK_AP_ENDPOINT:-true}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://ctin_portal:CHANGE_ME_DB_PASSWORD@postgres:5432/ctin_smart_wifi}
+      MAC_HASH_SECRET: ${MAC_HASH_SECRET:-CHANGE_ME_LOCAL_HMAC_SECRET}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      AUTO_INIT_DB: ${AUTO_INIT_DB:-true}
+      AUTO_SEED_DEMO_DATA: ${AUTO_SEED_DEMO_DATA:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - edge_net
+      - internal_db_net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: ctin-postgres
+    restart: unless-stopped
+    # SECURITY: No ports published to host VM; accessible only on internal_db_net.
+    environment:
+      TZ: UTC
+      PGTZ: UTC
+      POSTGRES_DB: ${POSTGRES_DB:-ctin_smart_wifi}
+      POSTGRES_USER: ${POSTGRES_USER:-ctin_portal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ctin_portal} -d ${POSTGRES_DB:-ctin_smart_wifi}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal_db_net
+
+  # Optional AAA profile (--profile radius) for HPE Networking Instant On AP22.
+  # SECURITY REQUIREMENT:
+  #   - UDP 1812 (RADIUS Auth, RFC 2865) and UDP 1813 (RADIUS Accounting, RFC 2866)
+  #     MUST BE BLOCKED from Guest VLAN at Firewall/ACL level!
+  #   - Allow UDP 1812/1813 ONLY from AP22 / Lab Management network after lab verification & PO approval.
+  #   - Actual FreeRADIUS clients.conf / SQL module config is deferred pending Week 2 AP22 lab verification.
+  freeradius:
+    image: freeradius/freeradius-server:latest-alpine
+    container_name: ctin-freeradius
+    profiles: ["radius"]
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      RADIUS_SHARED_SECRET: ${RADIUS_SHARED_SECRET:-CHANGE_ME_RADIUS_SECRET}
+    ports:
+      - "${RADIUS_BIND_IP:-127.0.0.1}:1812:1812/udp"
+      - "${RADIUS_BIND_IP:-127.0.0.1}:1813:1813/udp"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal_db_net

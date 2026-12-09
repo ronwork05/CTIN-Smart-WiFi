@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ entry.portal_title }}</title>
+  <style>
+    :root { --brand: {{ entry.brand_color }}; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #f4f6f9;
+      margin: 0;
+      padding: 24px 16px;
+      color: #1f2937;
+    }
+    .card {
+      max-width: 460px;
+      margin: 24px auto;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-top: 6px solid var(--brand);
+      padding: 24px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #374151;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    .site { font-size: 14px; color: #4b5563; margin-bottom: 16px; }
+    .terms {
+      font-size: 14px;
+      line-height: 1.5;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 20px;
+    }
+    .actions { display: flex; flex-direction: column; gap: 10px; }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .btn-consent { background: var(--brand); color: #ffffff; }
+    .btn-decline { background: #e5e7eb; color: #374151; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">{{ entry.project_code }} / {{ entry.site_code }}</div>
+    <h1>{{ entry.portal_title }}</h1>
+    <div class="site">{{ entry.site_name }}</div>
+    <div class="terms">{{ entry.terms_text }}</div>
+    <form method="post" action="/portal/decision" class="actions">
+      <input type="hidden" name="session_token" value="{{ entry.session_token }}" />
+      <button type="submit" name="decision" value="consent" class="btn-consent">
+        Đồng ý &amp; Kết nối Internet
+      </button>
+      <button type="submit" name="decision" value="decline" class="btn-decline">
+        Từ chối
+      </button>
+    </form>
+  </main>
+</body>
+</html>
