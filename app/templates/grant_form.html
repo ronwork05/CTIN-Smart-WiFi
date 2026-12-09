@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đang xác thực kết nối WiFi</title>
+</head>
+<body onload="document.forms[0].submit()">
+  <p>Đang chuyển tiếp xác thực tới thiết bị mạng...</p>
+  <form method="post" action="{{ grant_action.form_action_url }}">
+    {% for key, value in grant_action.form_fields.items() %}
+      <input type="hidden" name="{{ key }}" value="{{ value }}" />
+    {% endfor %}
+    <noscript>
+      <button type="submit">Tiếp tục</button>
+    </noscript>
+  </form>
+</body>
+</html>
