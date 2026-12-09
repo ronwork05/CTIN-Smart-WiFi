@@ -10,7 +10,7 @@ Tài liệu này quy định giao diện chuẩn hóa giữa **lõi FastAPI Port
 2. **Tách bạch hai kiểu thực thi của thiết bị mạng:**
    - **Browser-driven Grant (Chuyển hướng qua trình duyệt):** Portal trả về `HTTP 302 Redirect` (`HTTP_REDIRECT`) hoặc trang HTML tự động submit (`HTML_FORM_POST`) để chính trình duyệt thiết bị khách gửi thông tin cấp quyền tới AP/Gateway.
    - **Backend/AAA-driven Grant (Xác thực qua RADIUS):** Adapter hoặc dịch vụ `FreeRADIUS` đồng hành (`UDP 1812/1813`, `RFC 2865/2866`) kiểm tra trạng thái phiên trong PostgreSQL và trả `Access-Accept` (kèm ghi nhận **RADIUS Accounting `Start`/`Interim-Update`/`Stop`** với `Acct-Session-Id`).
-3. **Sẵn sàng mở rộng đa hãng cho giai đoạn sau PoC:** Dựa trên danh mục thiết bị mục tiêu tại `Wifi Marketing solution for store_sent.pdf` (trang 25), hợp đồng được thiết kế đủ tổng quát để sau PoC có thể cắm thêm adapter cho **Ruckus, Ubiquiti (UniFi), MikroTik, TP-Link, Meganet, Zebra** (cả mô hình controller tập trung lẫn phân tán trên từng AP) mà không sửa đổi state machine lõi.
+3. **Sẵn sàng mở rộng đa hãng cho giai đoạn sau PoC:** Dựa trên danh mục thiết bị mục tiêu tại `Wifi Marketing solution for store_sent.pdf` (trang 25) và định hướng hợp đồng SDK 12 hàm của `WMP_SRS_v1.0` (`20261208-FL_SRS-ADP-v1.0.xlsx` — `ADP-FR-02`, *Draft for review*), hợp đồng PoC được thiết kế đủ tổng quát để sau PoC có thể cắm thêm adapter cho **Ruckus, Ubiquiti (UniFi), MikroTik, TP-Link, Meganet, Zebra** (cả mô hình controller tập trung lẫn phân tán trên từng AP) và mở rộng dần lên tầng SDK đầy đủ mà không sửa đổi state machine lõi.
 
 ---
 
@@ -138,11 +138,21 @@ class VendorAdapter(Protocol):
   1. Ghi bản ghi `ERROR` vào `audit_events` (nếu DB khả dụng) kèm mã lỗi chuẩn hóa, không ghi bí mật.
   2. Trả trang lỗi HTTP an toàn (`400`/`403`/`503`) cho trình duyệt khách và **tuyệt đối không phát sinh hành động chuyển hướng cấp quyền**.
 
-> **Trạng thái hiện thực chuẩn bị (09/12/2026 — chờ Review #1 merge lên `main`, xem `CTIN/Reports/Report_09.12.26.md`):**
-> - Hợp đồng `VendorAdapter` (`app/adapters/{base,errors,validation,registry,hpe_instant_on,mock_adapter}.py`) đã được dựng sẵn trên 2 nhánh chuẩn bị `feat/poc-scaffold` và `feat/db-schema-and-adapter-contract` (đều chưa merge lên `main`).
+> **Trạng thái hiện thực chuẩn bị (09/12/2026 — Đã gửi bộ rà soát trước Review #1 cho PO, chưa merge lên `main`, xem `CTIN/Reports/Report_09.12.26.md`):**
+> - Hợp đồng `VendorAdapter` 6 phương thức (`app/adapters/{base,errors,validation,registry,hpe_instant_on,mock_adapter}.py`) với 5 dataclass bất biến (`frozen=True`) và `ActionType ∈ {HTTP_REDIRECT, HTML_FORM_POST, RADIUS_AUTH}` đã được dựng sẵn trên 2 nhánh chuẩn bị độc lập `feat/poc-scaffold` (`ac6dffd`, `33/33` `pytest` passed) và `feat/db-schema-and-adapter-contract` (`cc69917`, `22/22` `pytest` passed trên SQLite cục bộ), đang chờ PO phê duyệt Review #1 trước khi hợp nhất lên `main`.
 > - Các bài kiểm tra AST (`tests/test_adapters.py` / `tests/test_vendor_adapters.py`) xác nhận không có nhánh `if vendor == ...` hay tên hãng hardcode trong `routers/`, `services/`, `repositories.py`, `state_machine.py`.
 > - Hàm `validate_https_grant_target()` đã kiểm chứng chặn `10/10` vector Open Redirect (`http://`, domain lạ, suffix/prefix giả, userinfo `@`, `javascript:`, `//`, `\r\n`, `\`, khoảng trắng đầu, whitelist rỗng -> `403`), kết hợp kiểm tra lặp lại (*defense-in-depth*) trong `PortalService`.
-> - Khả năng mở rộng đa hãng 0 sửa lõi đã được chứng minh qua mô phỏng `UniFiSimAdapter` (`HTML_FORM_POST`) và `MikroTikSimAdapter` (`RADIUS_AUTH`) trong `tests/test_vendor_adapters.py`.
+> - Khả năng mở rộng đa hãng 0 sửa lõi đã được chứng minh qua mô phỏng `UniFiSimAdapter` (`HTML_FORM_POST`) và `MikroTikSimAdapter` (`RADIUS_AUTH`) trong `tests/test_vendor_adapters.py`; đồng thời `002_seed_demo.sql` / `seed.py` chủ đích **không seed** cấu hình `hpe_instant_on` trước khi xác minh lab AP22 (`A-02`, `A-06`).
+
+### Định hướng mở rộng sang Hợp đồng SDK 12 hàm của `WMP_SRS_v1.0` (`FL_SRS-ADP`, MVP)
+Trong `WMP_SRS_v1.0` (`20261208-FL_SRS-ADP-v1.0.xlsx` — `ADP-FR-02`, `ADP-BR-04/05`), tầng Adapter của nền tảng thương mại định nghĩa **12 phương thức chuẩn** kèm 4 trạng thái outcome (`Success`, `Failed`, `Unknown`, `Accepted`) và 8 mã lỗi chuẩn (`VALIDATION`, `AUTH_FAILED`, `NOT_SUPPORTED`, `UNREACHABLE`, `RATE_LIMIT`, `TIMEOUT`, `CONFLICT`, `VENDOR_ERROR`). Trong phạm vi PoC 6–8 tuần, `VendorAdapter` giữ gọn **6 phương thức** tập trung vào luồng Captive Portal & đối chiếu log:
+
+| Nhóm năng lực | Phương thức PoC (`VendorAdapter` — 6 hàm) | Ánh xạ mở rộng MVP (`FL_SRS-ADP` `ADP-FR-02` — 12 hàm) | Phạm vi áp dụng |
+| :--- | :--- | :--- | :--- |
+| **Năng lực & Danh mục** | `capabilities()` | Khai báo `Capability Manifest` (`Supported`/`Unsupported`/`Unknown`) | **PoC + MVP** |
+| **Captive Portal Entry & Grant** | `parse_entry_request()`, `validate_grant_target()`, `build_grant_action()`, `build_decline_action()` | `authorizeClient`, `handleEvent` (chuẩn hóa event & kiểm tra nguồn) | **PoC + MVP** |
+| **Đối chiếu phiên** | `extract_reconciliation_keys()` | `getSessions` (đối soát phiên & telemetry) | **PoC (rút gọn) -> MVP** |
+| **Quản trị vòng đời AP, Provisioning & Policy động** | *Ngoài phạm vi PoC (Network cấu hình tĩnh trên AP22 lab)* | `validateConnection`, `discoverDevices`, `getDeviceInfo`, `getDeviceStatus`, `provision`, `deprovision`, `disconnectClient`, `applyPolicy`, `getStatistics` | **Chỉ MVP / Sau PoC** |
 
 ---
 
@@ -163,10 +173,10 @@ class VendorAdapter(Protocol):
 | **Từ chối & Lỗi (`build_decline_action` / Fail-Closed)** | Khi khách bấm Từ chối (`DECLINED`), hết hạn TTL (`EXPIRED`), replay hoặc lỗi hệ thống/AAA (`ERROR`): trả phản hồi an toàn (`400`/`403`/`503`), **tuyệt đối không phát hành động cấp quyền**. | Khi từ chối, hết hạn hoặc lỗi: giữ nguyên trạng thái chặn trên AP22 (phải tắt hoàn toàn Fail-Open/Bypass trên cấu hình AP22). |
 | **Đối chiếu log (`extract_reconciliation_keys`)** | Khớp `session_id`, `client_mac_hash`/`client_mac`, `ap_mac`, `correlation_key`, mốc **UTC (`±5s`)** trên `audit_events` ↔ HPE Instant On Cloud Portal / AP22, cộng thêm **`Acct-Session-Id`** và cặp bản tin **RADIUS Accounting `Start` / `Interim-Update` / `Stop`** trên `UDP 1813` (`RFC 2866`). | Khớp `session_id`, `client_mac_hash`/`client_mac`, `ap_mac`, `correlation_key` và mốc **UTC (`±5s`)** giữa `audit_events` / JSON log FastAPI và nguồn log HPE Instant On Cloud Portal / AP22. |
 
-* **Hạng mục bắt buộc xác minh trên lab AP22 cùng Network (Anh Nam) & PO phê duyệt (Tuần 1–2):**
-  * **Firmware & Chế độ quản lý:** SKU/hardware revision, phiên bản firmware thực tế trên AP22, và chế độ triển khai trên HPE Instant On Cloud Portal (`Private Network Mode` hay `Router Mode`).
-  * **Cô lập mạng & Walled Garden:** Quy hoạch **Guest VLAN**, rule Firewall cô lập hoàn toàn mạng nội bộ CTIN (chặn DB, SSH VM, IP quản trị AP và cổng RADIUS `1812/1813` từ Guest VLAN), cùng danh sách `Allowed Domains` tối thiểu để tải Portal qua `HTTPS 443`.
-  * **Chi tiết giao thức & AAA:** Tên chính xác các query parameter redirect / endpoint POST thật trên firmware AP22, phương thức AAA được PO chốt, session timeout của AP22, kiểm chứng tắt hoàn toàn Fail-Open/Bypass, và định dạng/nguồn xuất log phục vụ đối chiếu UTC `±5s`.
+* **Hạng mục bắt buộc xác minh trên lab AP22 cùng Network (Anh Nam) & PO phê duyệt (Tuần 1–2 — gắn `A-02`, `A-05`, `A-06` và `TBD-02`, phần Domain/DNS/TLS của `TBD-04` trong `WMP_SRS_v1.0`):**
+  * **Firmware & Chế độ quản lý:** SKU/hardware revision, phiên bản firmware thực tế trên AP22, và chế độ triển khai trên HPE Instant On Cloud Portal (`Private Network Mode` hay `Router Mode`) — *hiện `TBD` (chờ xác minh lab AP22)*.
+  * **Cô lập mạng & Walled Garden:** Quy hoạch **Guest VLAN**, rule Firewall cô lập hoàn toàn mạng nội bộ CTIN (chặn DB, SSH VM, IP quản trị AP và cổng RADIUS `1812/1813` từ Guest VLAN), cùng danh sách `Allowed Domains` tối thiểu để tải Portal qua `HTTPS 443` — *hiện `TBD` (chờ xác minh lab AP22 & PO duyệt)*.
+  * **Chi tiết giao thức & AAA:** Tên chính xác các query parameter redirect / endpoint POST thật trên firmware AP22, phương thức AAA được PO chốt (Nhánh A vs. Nhánh B), session timeout của AP22, kiểm chứng tắt hoàn toàn Fail-Open/Bypass, và định dạng/nguồn xuất log (kèm múi giờ) phục vụ đối chiếu UTC `±5s` — *hiện `TBD` (chờ xác minh lab AP22 & PO duyệt)*.
 
 ---
 
@@ -187,5 +197,5 @@ Bảng dưới đây là mẫu chuẩn sẽ được cập nhật đầy đủ t
 
 | Nền tảng / Adapter | Chế độ xác thực thực tế | Browser-driven Grant (Redirect / Form POST) | RADIUS Auth (1812) | RADIUS Acct Start/Stop (1813) | Đối chiếu log (UTC ±5s) | iOS / Android / Windows (3/3) | Giới hạn / Lưu ý đặc thù (Firmware, Management Mode, Walled Garden) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **HPE Networking Instant On Access Point AP22** (`hpe_instant_on`) | *Chờ xác minh lab AP22 & PO duyệt ở Tuần 2* | *Chờ test* | *Chờ test* | *Chờ test* | *Chờ test Tuần 3–5* | *Chờ test Tuần 5* | *Ghi SKU/firmware AP22, Private Network vs Router Mode, Allowed Domains, hành vi CNA và yêu cầu TLS/RADIUS/Accounting thực tế* |
-| **Mock Adapter** (`mock`) | Giả lập nội bộ (`dev/test only`) | Giả lập | Không | Không | Tự động nội bộ | N/A (không tính Gate) | *Chỉ dùng phát triển, kiểm thử `pytest` state machine / Open Redirect / Fail-Closed & CI nội bộ (đã pass `33/33` & `22/22` cục bộ trên 2 nhánh chuẩn bị, chờ Review #1 merge lên `main`)* |
+| **HPE Networking Instant On Access Point AP22** (`hpe_instant_on`) | *`TBD` — Chờ xác minh lab AP22 (Anh Nam) & PO duyệt* | *`TBD` — Chờ lab* | *`TBD` — Chờ lab* | *`TBD` — Chờ lab* | *`TBD` — Chờ test Tuần 3–5* | *`TBD` — Chờ Gate Tuần 5* | *Hiện giữ dạng Fail-Closed stub (`hpe_instant_on_unverified`, HTTP `503`, `auth_mechanisms=()`), chưa seed site thật; sẽ cập nhật SKU/firmware AP22, `Private Network` vs. `Router Mode`, `Allowed Domains`, hành vi CNA và yêu cầu TLS/RADIUS/Accounting sau khi đo lab (`A-02`, `A-05`, `A-06`).* |
+| **Mock Adapter** (`mock`) | Giả lập nội bộ (`dev/test only`) | Giả lập (`/mock-ap/grant`) | Không | Không | Tự động nội bộ | N/A (không tính Gate) | *Chỉ dùng phát triển, kiểm thử `pytest` state machine / Open Redirect / Fail-Closed & CI nội bộ (đã pass `33/33` trên `feat/poc-scaffold` và `22/22` trên `feat/db-schema-and-adapter-contract` bằng SQLite cục bộ, chờ Review #1 merge lên `main` & chạy E2E trên PG 16 + Nginx TLS 443).* |

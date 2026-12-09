@@ -2,7 +2,7 @@
 
 **CTIN Smart WiFi V1.0 (PoC)** — Giải pháp WiFi Marketing cho thuê theo dự án.
 
-> **Trạng thái hiện tại (cập nhật 09/12/2026):** **Planning (`Draft — chờ Review #1 / PO Approval`)**. Nhánh `main` (`79d51c8`, gồm 8 file theo dõi `.gitignore`, `README.md`, `Planning/README.md`, `Planning/01..05`) giữ nguyên bộ đặc tả chưa hợp nhất mã nguồn ứng dụng, **chưa kích hoạt Entry Gate và chưa gắn tag `v0.1.0-poc`**. Hạ tầng Ubuntu Lab VM (`ubuntu-docker-lab`) đã hoàn tất điều kiện tiên quyết W1 (Python `3.14.4` + `~/.venv`, `pytest 9.2.0`, Docker Engine `29.10.1` non-root, Docker Compose `v5.8.1`, Git `2.53.0`, `Etc/UTC` + NTP active). Đồng thời, **2 nhánh chuẩn bị kỹ thuật độc lập** (`feat/poc-scaffold` tại `ac6dffd` với `33/33` `pytest` passed, và `feat/db-schema-and-adapter-contract` tại `cc69917` với `22/22` `pytest` passed trên SQLite cục bộ) đã được dựng sẵn và rà soát trong `CTIN/Reports/Report_09.12.26.md` — đang **chờ Review #1 / PO phê duyệt** trước khi hợp nhất lên `main` hoặc gắn `v0.1.0-poc`.
+> **Trạng thái hiện tại (cập nhật 09/12/2026):** **Planning (`Đã gửi bộ rà soát trước Review #1 cho PO — chưa ký duyệt xong / chờ PO Approval`)**. Bộ tài liệu rà soát (`WMP_SRS_v1.0_Structure_and_Summary.md`, `CTIN/Reports/Report_09.12.26.md` và Phiếu chốt quyết định PO Mục 2.2 cho `A-01`, `A-03`, `A-04`) đã trình PO trước phiên họp Review #1. Nhánh `main` (`79d51c8`, gồm 8 file theo dõi `.gitignore`, `README.md`, `Planning/README.md`, `Planning/01..05`) giữ nguyên bộ đặc tả chưa hợp nhất mã nguồn ứng dụng, **chưa kích hoạt Entry Gate và chưa gắn tag `v0.1.0-poc`**. Hạ tầng Ubuntu Lab VM (`ubuntu-docker-lab`) đã hoàn tất điều kiện tiên quyết W1 (Python `3.14.4` + `~/.venv`, `pytest 9.2.0`, Docker Engine `29.10.1` non-root, Docker Compose `v5.8.1`, Git `2.53.0`, `Etc/UTC` + NTP active). Đồng thời, **2 nhánh chuẩn bị kỹ thuật độc lập** (`feat/poc-scaffold` tại `ac6dffd` với `33/33` `pytest` passed, và `feat/db-schema-and-adapter-contract` tại `cc69917` với `22/22` `pytest` passed trên SQLite cục bộ) đã được dựng sẵn và rà soát trong `CTIN/Reports/Report_09.12.26.md` — đang **chờ Review #1 / PO phê duyệt** trước khi hợp nhất lên `main` hoặc gắn `v0.1.0-poc`.
 
 ---
 
@@ -43,6 +43,7 @@
 > **Tài liệu đồng hành trên Google Drive (`CTIN/`):**
 > - `README/PROJECT_CONTEXT.md` *(tài liệu ngữ cảnh sống của dự án)* & `Hướng Dẫn Thiết Lập Môi Trường & Làm Việc Với CTIN-Smart-WiFi.md`
 > - `Docs for Research/CTIN_SmartWiFi_Network_Fundamentals_and_AP22_Flow.md` + chuẩn tham chiếu `RFC 2865`, `RFC 2866`, `RFC 8908`, `RFC 8910`
+> - `Docs for Research/WMP_SRS_v1.0/` *(16 file `.xlsx`: `20261208-SL_SRS-WMP-v1.0.xlsx` + 15 `FL_SRS`, v1.0 `08/12/2026`, `Draft for review`, chỉ đọc — baseline định hướng Platform/MVP)* & `Docs for Research/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md` *(bản chỉ mục & đối chiếu PoC vs. MVP)*
 > - `Reports/CTIN_AP22_4_Component_Flow.png` *(sơ đồ 4 thành phần / 4 chặng / 13 bước)*, `Reports/Report_08.12.26.md` *(mốc chuẩn hóa AP22 ngày 08/12)* & `Reports/Report_09.12.26.md` *(báo cáo rà soát repo, 2 nhánh chuẩn bị kỹ thuật & trạng thái Review #1 ngày 09/12/2026)*
 
 ---

@@ -9,26 +9,28 @@ Tài liệu này định nghĩa bộ tiêu chuẩn kiểm chứng thực nghiệ
 Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số môi trường dưới đây (Slide 7 & 10). Các thông số phần cứng/mạng của AP22 được ghi theo **kết quả xác minh thực tế trên lab (`lab-verified`) và phê duyệt của PO (`PO-approved`)**, không tự suy diễn trước:
 
 ### 1.1. Thiết bị mạng & Nền tảng điều khiển
+> **Trạng thái xác minh hiện tại (09/12/2026 — xem `CTIN/Reports/Report_09.12.26.md`):** Chưa mở khóa Entry Gate lab AP22 thật; trên 2 nhánh chuẩn bị kỹ thuật, `HpeInstantOnAdapter` đang giữ chủ đích ở dạng **Fail-Closed stub** (`hpe_instant_on_unverified`, HTTP `503`) và chưa seed site `hpe_instant_on` thật. Toàn bộ thông số thiết bị bên dưới đều giữ trạng thái **`TBD`** cho tới khi đo thực nghiệm cùng Network (Anh Nam) và được PO phê duyệt.
+
 | Hạng mục | HPE Networking Instant On Access Point AP22 Lab (`hpe_instant_on`) |
 | :--- | :--- |
-| **Model / SKU phần cứng** | **HPE Networking Instant On Access Point AP22** *(ghi SKU/hardware revision thực tế ở Tuần 1–2 — lab-verified)* |
-| **Phiên bản Firmware** | *(Ghi phiên bản firmware thực tế trên AP22 trước khi test — lab-verified)* |
-| **Chế độ quản lý & Kiến trúc mạng** | **HPE Instant On Cloud Portal** *(ghi rõ `Private Network Mode` hay `Router Mode` — lab-verified & PO-approved)* |
-| **Guest SSID / Guest VLAN** | *(Tên SSID giả lập cho `proj-demo-a` / `proj-demo-b` & VLAN ID cô lập trong lab — lab-verified)* |
-| **Firewall / ACL & Walled Garden (`Allowed Domains`)** | *(Quy hoạch cô lập mạng nội bộ CTIN, chặn Guest VLAN tới DB/SSH/RADIUS `1812/1813`; danh sách `Allowed Domains` tối thiểu chỉ mở `HTTPS 443` tới Lab VM — lab-verified & PO-approved)* |
-| **Cơ chế External Captive Portal & AAA** | *(Chốt phương thức thực tế: RADIUS `UDP 1812/1813` + Accounting `Start`/`Stop` hay cơ chế browser-driven khả dụng trên firmware AP22 — lab-verified & PO-approved)* |
-| **Cấu hình Fail-Open / Bypass** | **Đã tắt (Fail-Closed — lab-verified)** |
-| **Nguồn xuất log & Đồng bộ thời gian** | *(Nguồn log HPE Instant On Cloud Portal / AP22 và FreeRADIUS `radacct`/log; đồng bộ NTP/UTC `±5s` — lab-verified)* |
-| **File backup cấu hình (Rollback)** | *(Đường dẫn bản lưu cấu hình AP22/Firewall/VLAN đã ẩn bí mật)* |
+| **Model / SKU phần cứng** | **HPE Networking Instant On Access Point AP22** *(SKU / hardware revision: `TBD` — chờ xác minh thực tế lab AP22 với Anh Nam)* |
+| **Phiên bản Firmware** | `TBD` *(Chờ kiểm kê phiên bản firmware thực tế trên AP22 trước khi test — `A-02`)* |
+| **Chế độ quản lý & Kiến trúc mạng** | **HPE Instant On Cloud Portal** *(Chế độ `Private Network Mode` hay `Router Mode`: `TBD` — chờ xác minh lab & PO duyệt — `A-02`)* |
+| **Guest SSID / Guest VLAN** | `TBD` *(Tên SSID giả lập cho `proj-demo-a` / `proj-demo-b`, khóa ánh xạ `ap_identifier`/`ssid_name` & VLAN ID cô lập: chờ xác minh lab — `A-05`, `A-06`)* |
+| **Firewall / ACL & Walled Garden (`Allowed Domains`)** | `TBD` *(Quy hoạch cô lập mạng nội bộ CTIN, chặn Guest VLAN tới DB/SSH/RADIUS `1812/1813`; danh sách `Allowed Domains` tối thiểu chỉ mở `HTTPS 443` tới Lab VM: chờ xác minh lab & PO duyệt — `A-05`)* |
+| **Cơ chế External Captive Portal & AAA** | `TBD` *(Chốt Nhánh A: External Captive Portal + RADIUS `UDP 1812/1813` + Accounting `Start`/`Interim-Update`/`Stop` hay Nhánh B: browser-driven + tên query params/endpoint thật & `Session-Timeout`: chờ xác minh lab & PO duyệt — `A-02`)* |
+| **Cấu hình Fail-Open / Bypass** | **Yêu cầu bắt buộc: Tắt hoàn toàn (Fail-Closed)** — *`TBD` (Chờ kiểm chứng thực tế trên cấu hình AP22 lab & `TC-C05`)* |
+| **Nguồn xuất log & Đồng bộ thời gian** | `TBD` *(Nguồn log HPE Instant On Cloud Portal / AP22, múi giờ hiển thị & cấu trúc log để đối chiếu NTP/UTC `±5s`, cộng FreeRADIUS `radacct` nếu bật RADIUS — `A-02`)* |
+| **File backup cấu hình (Rollback)** | `TBD` *(Đường dẫn bản lưu cấu hình AP22/Firewall/VLAN đã ẩn bí mật phục vụ `TC-E03`)* |
 
 ### 1.2. Máy chủ PoC (Lab VM) & Thiết bị đầu cuối kiểm thử
-| Thành phần | Thông số cần ghi nhận thực tế |
+| Thành phần | Phần đã xác minh (`lab-verified` W1) & Phần chờ bổ sung (`TBD`) |
 | :--- | :--- |
-| **Lab VM** | Ubuntu VM `ubuntu-docker-lab` (VirtualBox) — **Đã xác minh W1:** Python `3.14.4` + `~/.venv`, `pytest 9.2.0`, Docker Engine `29.10.1` (non-root), Docker Compose `v5.8.1`, Git `2.53.0`, `timedatectl status` (`Time zone: Etc/UTC (+0000)`, `NTP service: active`, `System clock synchronized: yes`). *(Còn cần bổ sung trước test: phiên bản Ubuntu OS cụ thể, CPU/RAM/Disk)* |
-| **Stack phần mềm** | Dự kiến hợp nhất từ 2 nhánh chuẩn bị (chờ Review #1): `nginx:1.27-alpine` (TLS 1.2/1.3, `proxy_redirect off`, `proxy_intercept_errors on` -> `503`), FastAPI trong container `Dockerfile` (`python:3.12-slim`, non-root `appuser`, `TZ=UTC`), `postgres:16-alpine` (trên `internal_db_net`, không publish port ra host), và `FreeRADIUS` tùy chọn (`--profile radius`). *(Lưu ý đồng bộ môi trường: container dùng Python `3.12-slim` trong khi host `ubuntu-docker-lab` có Python `3.14.4` — bài kiểm thử tái lập `TC-E01` chạy qua Docker Compose để bảo đảm runtime đồng nhất; ghi nhận thêm CA/Domain TLS thật khi chốt lab).* |
-| **Thiết bị iOS test** | Model máy + phiên bản iOS *(ví dụ iOS 17/18)* |
-| **Thiết bị Android test** | Hãng/Model máy + phiên bản Android *(ví dụ Android 14/15)* |
-| **Thiết bị Windows test** | Phiên bản Windows *(ví dụ Windows 11)* + trình duyệt kiểm thử |
+| **Lab VM (`ubuntu-docker-lab`)** | **Đã xác minh W1 (`lab-verified`):** Ubuntu VM (VirtualBox), Python **`3.14.4`** + `~/.venv`, **`pytest 9.2.0`**, Docker Engine **`29.10.1`** (non-root), Docker Compose **`v5.8.1`**, Git **`2.53.0`**, `timedatectl status` (`Time zone: Etc/UTC (+0000)`, `NTP service: active`, `System clock synchronized: yes`).<br>**Chờ bổ sung (`TBD`):** Phiên bản Ubuntu OS cụ thể, CPU / RAM / Disk. |
+| **Stack phần mềm (Container)** | **Đã dựng sẵn trên 2 nhánh chuẩn bị (chờ Review #1 merge lên `main` & chạy E2E trên `ubuntu-docker-lab`):** `nginx:1.27-alpine` (TLS 1.2/1.3, `HTTPS 443`, `X-Forwarded-For`, `X-Request-ID`, `proxy_redirect off`, `proxy_intercept_errors on` -> `503`), FastAPI trong `Dockerfile` (**`python:3.12-slim`**, non-root `appuser`, `TZ=UTC`), **`postgres:16-alpine`** (mạng cô lập `internal_db_net`, không publish port ra host), và `FreeRADIUS` tùy chọn (`--profile radius`, `UDP 1812/1813`).<br>**Lưu ý đồng bộ môi trường & phần `TBD`:** Container chạy Python `3.12-slim` trong khi host `ubuntu-docker-lab` dùng Python `3.14.4` — bài test tái lập `TC-E01` chạy qua Docker Compose để đồng nhất runtime; thông số **Domain / CA / Chứng chỉ TLS thật (`A-05`, `TBD-04`)** đang `TBD` chờ chốt lab. |
+| **Thiết bị iOS test (`NFR-14`)** | `TBD` — *Chờ ghi Model máy + phiên bản iOS thật trước khi chạy Gate `TC-A01` trên AP22.* |
+| **Thiết bị Android test (`NFR-14`)** | `TBD` — *Chờ ghi Hãng/Model máy + phiên bản Android thật trước khi chạy Gate `TC-A02` trên AP22.* |
+| **Thiết bị Windows test (`NFR-14`)** | `TBD` — *Chờ ghi Phiên bản Windows thật + trình duyệt kiểm thử trước khi chạy Gate `TC-A03` trên AP22.* |
 
 ---
 
@@ -39,9 +41,9 @@ Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số 
 
 | Mã TC | Thiết bị thật | Hệ điều hành | Kịch bản kiểm thử | Kết quả kỳ vọng | Trạng thái | Link bằng chứng |
 | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
-| `TC-A01` | Instant On AP22 | iOS | Nối SSID khách -> CNA/trình duyệt tự mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu UTC `±5s` khớp | Pending | |
-| `TC-A02` | Instant On AP22 | Android | Nối SSID khách -> mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu UTC `±5s` khớp | Pending | |
-| `TC-A03` | Instant On AP22 | Windows | Nối SSID khách -> mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu UTC `±5s` khớp | Pending | |
+| `TC-A01` | Instant On AP22 | iOS | Nối SSID khách -> CNA/trình duyệt tự mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu UTC `±5s` khớp | Pending (Chờ Review #1, lab AP22 & thiết bị thật) | |
+| `TC-A02` | Instant On AP22 | Android | Nối SSID khách -> mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu UTC `±5s` khớp | Pending (Chờ Review #1, lab AP22 & thiết bị thật) | |
+| `TC-A03` | Instant On AP22 | Windows | Nối SSID khách -> mở trang chào -> bấm **Đồng ý** | Thấy trang chào đúng dự án; ra được Internet; log đối chiếu UTC `±5s` khớp | Pending (Chờ Review #1, lab AP22 & thiết bị thật) | |
 
 ### Nhóm B — Multi-project / 2 cấu hình dự án giả lập (trên Instant On AP22 thật)
 | Mã TC | Thiết bị | Ngữ cảnh test | Kịch bản kiểm thử | Kết quả kỳ vọng | Trạng thái | Link bằng chứng |
@@ -69,7 +71,7 @@ Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số 
 | Mã TC | Tình huống kiểm thử | Tiêu chuẩn đạt | Trạng thái | Link bằng chứng |
 | :--- | :--- | :--- | :---: | :--- |
 | `TC-E01` | **Dựng lại độc lập theo `README.md`** | Một thành viên **không phải người viết chính** clone tag PoC lên Ubuntu VM sạch, làm theo đúng `README.md` (`docker compose up/down` với `python:3.12-slim` + **PostgreSQL 16 + Nginx TLS 443**, kiểm tra `timedatectl status` `Etc/UTC` + NTP, nạp seed giả lập `002_seed_demo.sql`, test/demo, dừng lab) thành công không cần hỗ trợ miệng. | Pending | |
-| `TC-E02` | **Kiểm thử tự động `pytest` (`mock` & state machine)** | Chạy `pytest` pass 100% các test case state machine (`INIT -> CONSENTED/DECLINED/EXPIRED/ERROR`), chống Open Redirect (`https` + `allowed_grant_hosts`), Fail-Closed (`400/403/503`), AST zero vendor branching và `mock` adapter trên cả **PostgreSQL 16 + Nginx TLS 443** sau khi hợp nhất lên `main` *(hiện trên 2 nhánh chuẩn bị ngày 09/12/2026 đã pass cục bộ bằng SQLite + biên dịch SQL PG: `feat/poc-scaffold` `33/33`, `feat/db-schema-and-adapter-contract` `22/22` — xem `CTIN/Reports/Report_09.12.26.md`; chỉ kiểm chứng phần mềm, không thay thế Gate `TC-A01..A03`)*. | Pending — Draft branches passed local SQLite | |
+| `TC-E02` | **Kiểm thử tự động `pytest` (`mock` & state machine)** | Chạy `pytest` pass 100% các test case state machine (`INIT -> CONSENTED/DECLINED/EXPIRED/ERROR`), chống Open Redirect (`https` + `allowed_grant_hosts`), Fail-Closed (`400/403/503`), AST zero vendor branching và `mock` adapter trên cả **PostgreSQL 16 + Nginx TLS 443** sau khi hợp nhất lên `main` *(hiện trên 2 nhánh chuẩn bị ngày 09/12/2026 đã pass cục bộ bằng SQLite + biên dịch SQL PG: `feat/poc-scaffold` `33/33`, `feat/db-schema-and-adapter-contract` `22/22` — xem `CTIN/Reports/Report_09.12.26.md`; chỉ kiểm chứng phần mềm, không thay thế Gate `TC-A01..A03`)*. | Pending (2 nhánh chuẩn bị đã pass SQLite cục bộ; chờ Review #1 merge & test E2E PG 16) | |
 | `TC-E03` | **Rollback cấu hình lab** | Khôi phục cấu hình AP22/Firewall/Guest VLAN về bản trước PoC theo tài liệu rollback của Network trong thời gian kiểm soát. | Pending | |
 
 ---

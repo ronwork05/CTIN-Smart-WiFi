@@ -11,7 +11,7 @@ Tài liệu này cụ thể hóa kế hoạch nghiên cứu PoC 6–8 tuần cho
 2. Có thiết bị thật **HPE Networking Instant On Access Point AP22** sẵn sàng kết nối và kiểm thử trong lab.
 
 Ngay đầu Tuần 1, nhóm phải làm rõ và trình PO chốt 5 điểm sau:
-- Đối chiếu 2 tài liệu baseline gốc (**PRD/SRS** và **Product Backlog V1.0**) với phần tóm tắt trong kickoff.
+- Đối chiếu 2 tài liệu baseline gốc (**PRD/SRS** và **Product Backlog V1.0**) với phần tóm tắt trong kickoff *(cập nhật 09/12/2026: đã lập chỉ mục & đối chiếu bộ `WMP_SRS_v1.0` gồm 16 tệp `.xlsx` tại `WMP_SRS_v1.0_Structure_and_Summary.md` và trình PO xác nhận vai trò baseline Platform/MVP cùng vị trí `Product Backlog V1.0` trước Review #1 — xem `A-01`)*.
 - Kiểm tra thực trạng mã mẫu `v0.1.0-poc` từ Sprint 1 (cập nhật ngày 09/12/2026 theo `CTIN/Reports/Report_09.12.26.md`: nhánh `main` tại `79d51c8` chưa có mã nguồn triển khai và chưa gắn tag `v0.1.0-poc`, Ubuntu Lab VM `ubuntu-docker-lab` đã sẵn sàng điều kiện tiên quyết W1; 2 nhánh chuẩn bị kỹ thuật độc lập là `feat/poc-scaffold` [`33/33` `pytest` passed] và `feat/db-schema-and-adapter-contract` [`22/22` `pytest` passed] đã được dựng sẵn trên SQLite cục bộ, nhưng việc hợp nhất vào `main` và gắn tag PoC chỉ thực hiện **sau Review #1 / phê duyệt của PO**).
 - Chốt số lượng nhân sự Dev tham gia thực tế (**1 Dev** hay **2 Dev**).
 - Chốt bộ **2 cấu hình dự án mẫu giả lập** (`proj-demo-a`, `proj-demo-b` — dữ liệu hoàn toàn không phải dữ liệu thật của khách hàng).
