@@ -25,7 +25,7 @@ Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số 
 | Thành phần | Thông số cần ghi nhận thực tế |
 | :--- | :--- |
 | **Lab VM** | Ubuntu VM `ubuntu-docker-lab` (VirtualBox) — **Đã xác minh W1:** Python `3.14.4` + `~/.venv`, `pytest 9.2.0`, Docker Engine `29.10.1` (non-root), Docker Compose `v5.8.1`, Git `2.53.0`, `timedatectl status` (`Time zone: Etc/UTC (+0000)`, `NTP service: active`, `System clock synchronized: yes`). *(Còn cần bổ sung trước test: phiên bản Ubuntu OS cụ thể, CPU/RAM/Disk)* |
-| **Stack phần mềm** | Nginx version + cấu hình TLS (CA/Domain), FastAPI + Python version, PostgreSQL version (Docker private network), FreeRADIUS (nếu bật `--profile radius`) |
+| **Stack phần mềm** | Dự kiến hợp nhất từ 2 nhánh chuẩn bị (chờ Review #1): `nginx:1.27-alpine` (TLS 1.2/1.3, `proxy_redirect off`, `proxy_intercept_errors on` -> `503`), FastAPI trong container `Dockerfile` (`python:3.12-slim`, non-root `appuser`, `TZ=UTC`), `postgres:16-alpine` (trên `internal_db_net`, không publish port ra host), và `FreeRADIUS` tùy chọn (`--profile radius`). *(Lưu ý đồng bộ môi trường: container dùng Python `3.12-slim` trong khi host `ubuntu-docker-lab` có Python `3.14.4` — bài kiểm thử tái lập `TC-E01` chạy qua Docker Compose để bảo đảm runtime đồng nhất; ghi nhận thêm CA/Domain TLS thật khi chốt lab).* |
 | **Thiết bị iOS test** | Model máy + phiên bản iOS *(ví dụ iOS 17/18)* |
 | **Thiết bị Android test** | Hãng/Model máy + phiên bản Android *(ví dụ Android 14/15)* |
 | **Thiết bị Windows test** | Phiên bản Windows *(ví dụ Windows 11)* + trình duyệt kiểm thử |
@@ -68,8 +68,8 @@ Mỗi đợt chạy nghiệm thu phải điền đầy đủ bảng thông số 
 ### Nhóm E — Kiểm thử tự động nội bộ, Tái lập độc lập & Rollback
 | Mã TC | Tình huống kiểm thử | Tiêu chuẩn đạt | Trạng thái | Link bằng chứng |
 | :--- | :--- | :--- | :---: | :--- |
-| `TC-E01` | **Dựng lại độc lập theo `README.md`** | Một thành viên **không phải người viết chính** clone tag PoC lên Ubuntu VM sạch, làm theo đúng `README.md` (`docker compose up/down`, kiểm tra `timedatectl status` `Etc/UTC` + NTP, nạp seed giả lập, test/demo, dừng lab) thành công không cần hỗ trợ miệng. | Pending | |
-| `TC-E02` | **Kiểm thử tự động `pytest` (`mock` & state machine)** | Chạy `pytest` pass 100% các test case state machine (`INIT -> CONSENTED/DECLINED/EXPIRED/ERROR`), chống Open Redirect (`https` + `allowed_grant_hosts`), Fail-Closed (`400/403/503`) và `mock` adapter *(chỉ kiểm chứng phần mềm, không thay thế Gate `TC-A01..A03`)*. | Pending | |
+| `TC-E01` | **Dựng lại độc lập theo `README.md`** | Một thành viên **không phải người viết chính** clone tag PoC lên Ubuntu VM sạch, làm theo đúng `README.md` (`docker compose up/down` với `python:3.12-slim` + **PostgreSQL 16 + Nginx TLS 443**, kiểm tra `timedatectl status` `Etc/UTC` + NTP, nạp seed giả lập `002_seed_demo.sql`, test/demo, dừng lab) thành công không cần hỗ trợ miệng. | Pending | |
+| `TC-E02` | **Kiểm thử tự động `pytest` (`mock` & state machine)** | Chạy `pytest` pass 100% các test case state machine (`INIT -> CONSENTED/DECLINED/EXPIRED/ERROR`), chống Open Redirect (`https` + `allowed_grant_hosts`), Fail-Closed (`400/403/503`), AST zero vendor branching và `mock` adapter trên cả **PostgreSQL 16 + Nginx TLS 443** sau khi hợp nhất lên `main` *(hiện trên 2 nhánh chuẩn bị ngày 09/12/2026 đã pass cục bộ bằng SQLite + biên dịch SQL PG: `feat/poc-scaffold` `33/33`, `feat/db-schema-and-adapter-contract` `22/22` — xem `CTIN/Reports/Report_09.12.26.md`; chỉ kiểm chứng phần mềm, không thay thế Gate `TC-A01..A03`)*. | Pending — Draft branches passed local SQLite | |
 | `TC-E03` | **Rollback cấu hình lab** | Khôi phục cấu hình AP22/Firewall/Guest VLAN về bản trước PoC theo tài liệu rollback của Network trong thời gian kiểm soát. | Pending | |
 
 ---

@@ -138,6 +138,12 @@ class VendorAdapter(Protocol):
   1. Ghi bản ghi `ERROR` vào `audit_events` (nếu DB khả dụng) kèm mã lỗi chuẩn hóa, không ghi bí mật.
   2. Trả trang lỗi HTTP an toàn (`400`/`403`/`503`) cho trình duyệt khách và **tuyệt đối không phát sinh hành động chuyển hướng cấp quyền**.
 
+> **Trạng thái hiện thực chuẩn bị (09/12/2026 — chờ Review #1 merge lên `main`, xem `CTIN/Reports/Report_09.12.26.md`):**
+> - Hợp đồng `VendorAdapter` (`app/adapters/{base,errors,validation,registry,hpe_instant_on,mock_adapter}.py`) đã được dựng sẵn trên 2 nhánh chuẩn bị `feat/poc-scaffold` và `feat/db-schema-and-adapter-contract` (đều chưa merge lên `main`).
+> - Các bài kiểm tra AST (`tests/test_adapters.py` / `tests/test_vendor_adapters.py`) xác nhận không có nhánh `if vendor == ...` hay tên hãng hardcode trong `routers/`, `services/`, `repositories.py`, `state_machine.py`.
+> - Hàm `validate_https_grant_target()` đã kiểm chứng chặn `10/10` vector Open Redirect (`http://`, domain lạ, suffix/prefix giả, userinfo `@`, `javascript:`, `//`, `\r\n`, `\`, khoảng trắng đầu, whitelist rỗng -> `403`), kết hợp kiểm tra lặp lại (*defense-in-depth*) trong `PortalService`.
+> - Khả năng mở rộng đa hãng 0 sửa lõi đã được chứng minh qua mô phỏng `UniFiSimAdapter` (`HTML_FORM_POST`) và `MikroTikSimAdapter` (`RADIUS_AUTH`) trong `tests/test_vendor_adapters.py`.
+
 ---
 
 ## 3. Đặc tả chi tiết 2 Adapter trong phạm vi PoC
@@ -145,6 +151,7 @@ class VendorAdapter(Protocol):
 ### 3.1. `hpe_instant_on` — HPE Networking Instant On Access Point AP22
 
 * **Phần cứng mục tiêu (`vendor_code = "hpe_instant_on"`):** **HPE Networking Instant On Access Point AP22**, quản lý qua **HPE Instant On Cloud Portal** (chế độ External Captive Portal).
+* **Trạng thái hiện tại trong mã chuẩn bị (`09/12/2026`):** Trên cả 2 nhánh `feat/poc-scaffold` và `feat/db-schema-and-adapter-contract`, `HpeInstantOnAdapter` được giữ chủ đích ở dạng **Fail-Closed stub** (`hpe_instant_on_unverified`, HTTP `503`, `auth_mechanisms=()`, vẫn thực thi `validate_https_grant_target()`), **tuyệt đối không tự ý điền hoặc bịa bất kỳ thông số lab AP22 nào** trước khi xác minh thực nghiệm cùng Network (Anh Nam) và được PO phê duyệt.
 * **Nguyên tắc xác minh thực nghiệm:** Hợp đồng `VendorAdapter` giữ sẵn cấu trúc cho **2 nhánh tích hợp kỹ thuật**, nhưng nhánh áp dụng chính thức và toàn bộ tên tham số thực tế sẽ được **chốt sau khi xác minh thực tế trên AP22 lab & được PO phê duyệt ở Tuần 2 (`lab-verified / PO-approved`) — tuyệt đối không tự suy diễn spec trước khi đo thực nghiệm**:
 
 | Tiêu chí | Nhánh A: External Captive Portal + RADIUS (`UDP 1812/1813`, `RFC 2865/2866`) | Nhánh B: External Captive Portal Browser-driven (`HTTP_REDIRECT` / `HTML_FORM_POST`) |
@@ -168,7 +175,8 @@ class VendorAdapter(Protocol):
 * **Mục đích:** Giúp Dev phát triển toàn bộ UI trang chào, state machine PostgreSQL (`INIT -> CONSENTED / DECLINED / EXPIRED / ERROR`), kịch bản 2 dự án mẫu (`proj-demo-a`, `proj-demo-b`), kiểm tra Open Redirect / Fail-Closed và bộ test tự động (`pytest`) ngay trên máy cá nhân / Lab VM sau Review #1 hoặc khi kiểm thử hồi quy cục bộ.
 * **Cơ chế:**
   * Nhận tham số giả lập (`ap_id=mock-ap-01`, `client_mac=02:00:00:00:00:01`, `grant_url=https://mock-ap.local/grant`).
-  * Cung cấp endpoint giả lập `/mock-ap/grant` ngay trong môi trường dev/test để giả lập 3 phản hồi: cấp quyền thành công (`200 OK`), từ chối (`403 Forbidden`) hoặc timeout (`504 Gateway Timeout`).
+  * Cung cấp endpoint giả lập `/mock-ap/grant` ngay trong môi trường dev/test (`ENABLE_MOCK_AP_ENDPOINT`) để giả lập 3 phản hồi (`sim_result=ok|deny|timeout`): cấp quyền thành công (`200 OK`), từ chối (`403 Forbidden`) hoặc timeout (`504 Gateway Timeout`).
+  * Đã dựng sẵn và vượt qua `pytest -v` cục bộ trên 2 nhánh chuẩn bị (`33/33` trên `feat/poc-scaffold` và `22/22` trên `feat/db-schema-and-adapter-contract`, đang chờ Review #1 hợp nhất vào `main`).
 * **Cảnh báo bắt buộc (Slide 11):** **`mock` chỉ hỗ trợ phát triển và kiểm thử tự động cục bộ (`dev/test only`) — KHÔNG được tính vào Gate nghiệm thu phần cứng thật (`3/3` OS trên HPE Networking Instant On Access Point AP22).**
 
 ---
@@ -180,4 +188,4 @@ Bảng dưới đây là mẫu chuẩn sẽ được cập nhật đầy đủ t
 | Nền tảng / Adapter | Chế độ xác thực thực tế | Browser-driven Grant (Redirect / Form POST) | RADIUS Auth (1812) | RADIUS Acct Start/Stop (1813) | Đối chiếu log (UTC ±5s) | iOS / Android / Windows (3/3) | Giới hạn / Lưu ý đặc thù (Firmware, Management Mode, Walled Garden) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **HPE Networking Instant On Access Point AP22** (`hpe_instant_on`) | *Chờ xác minh lab AP22 & PO duyệt ở Tuần 2* | *Chờ test* | *Chờ test* | *Chờ test* | *Chờ test Tuần 3–5* | *Chờ test Tuần 5* | *Ghi SKU/firmware AP22, Private Network vs Router Mode, Allowed Domains, hành vi CNA và yêu cầu TLS/RADIUS/Accounting thực tế* |
-| **Mock Adapter** (`mock`) | Giả lập nội bộ (`dev/test only`) | Giả lập | Không | Không | Tự động nội bộ | N/A (không tính Gate) | *Chỉ dùng phát triển, kiểm thử `pytest` state machine / Open Redirect / Fail-Closed & CI nội bộ* |
+| **Mock Adapter** (`mock`) | Giả lập nội bộ (`dev/test only`) | Giả lập | Không | Không | Tự động nội bộ | N/A (không tính Gate) | *Chỉ dùng phát triển, kiểm thử `pytest` state machine / Open Redirect / Fail-Closed & CI nội bộ (đã pass `33/33` & `22/22` cục bộ trên 2 nhánh chuẩn bị, chờ Review #1 merge lên `main`)* |

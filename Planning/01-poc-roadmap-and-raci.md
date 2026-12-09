@@ -12,7 +12,7 @@ Tài liệu này cụ thể hóa kế hoạch nghiên cứu PoC 6–8 tuần cho
 
 Ngay đầu Tuần 1, nhóm phải làm rõ và trình PO chốt 5 điểm sau:
 - Đối chiếu 2 tài liệu baseline gốc (**PRD/SRS** và **Product Backlog V1.0**) với phần tóm tắt trong kickoff.
-- Kiểm tra thực trạng mã mẫu `v0.1.0-poc` từ Sprint 1 (ghi nhận tại thời điểm lập kế hoạch, repo chưa có mã nguồn triển khai và Ubuntu Lab VM `ubuntu-docker-lab` đã sẵn sàng điều kiện tiên quyết W1; việc khởi tạo khung code `app/`, `tests/`, `nginx/`, `docker-compose.yml` chỉ thực hiện **sau Review #1 / phê duyệt của PO**).
+- Kiểm tra thực trạng mã mẫu `v0.1.0-poc` từ Sprint 1 (cập nhật ngày 09/12/2026 theo `CTIN/Reports/Report_09.12.26.md`: nhánh `main` tại `79d51c8` chưa có mã nguồn triển khai và chưa gắn tag `v0.1.0-poc`, Ubuntu Lab VM `ubuntu-docker-lab` đã sẵn sàng điều kiện tiên quyết W1; 2 nhánh chuẩn bị kỹ thuật độc lập là `feat/poc-scaffold` [`33/33` `pytest` passed] và `feat/db-schema-and-adapter-contract` [`22/22` `pytest` passed] đã được dựng sẵn trên SQLite cục bộ, nhưng việc hợp nhất vào `main` và gắn tag PoC chỉ thực hiện **sau Review #1 / phê duyệt của PO**).
 - Chốt số lượng nhân sự Dev tham gia thực tế (**1 Dev** hay **2 Dev**).
 - Chốt bộ **2 cấu hình dự án mẫu giả lập** (`proj-demo-a`, `proj-demo-b` — dữ liệu hoàn toàn không phải dữ liệu thật của khách hàng).
 - **PO ký duyệt (`sign-off`)** chuẩn hóa phần cứng mục tiêu PoC là **HPE Networking Instant On Access Point AP22** (`hpe_instant_on`) kèm `mock` adapter (chỉ dùng cho phát triển/kiểm thử cục bộ).
@@ -28,7 +28,7 @@ Tài liệu tham chiếu thương mại (`Wifi Marketing solution for store_sent
 | **Captive Portal (Delivery)** | 1 trang chào động theo ngữ cảnh dự án/điểm triển khai; thao tác **Đồng ý** hoặc **Từ chối**; cấp quyền theo phiên qua Nginx HTTPS 443 + FastAPI. | Portal Builder kéo thả; đa định dạng quảng cáo nâng cao (video streaming, minigame HTML5, survey phức tạp, agenda/lucky draw WiFi Event). |
 | **Multi-project / Cho thuê theo dự án** | 2 cấu hình dự án mẫu giả lập (`proj-demo-a`, `proj-demo-b`); ánh xạ chính xác `(project_id, site_id)` phía server qua bảng `deployment_sites`. | Multi-tenant admin UI hoàn chỉnh, quy trình duyệt chiến dịch nhiều khâu, Smart Targeting theo ngày đặc biệt/nhân khẩu học. |
 | **Tích hợp thiết bị & AAA** | Chạy thật và thu bằng chứng trên **HPE Networking Instant On Access Point AP22** (`hpe_instant_on`, External Captive Portal — phương thức AAA / **RADIUS `1812/1813` + Accounting** theo kết quả xác minh lab AP22 & phê duyệt PO); chuẩn hóa `VendorAdapter` Contract + `Mock Adapter` (`mock`, chỉ phục vụ phát triển & kiểm thử tự động nội bộ). | Mở rộng thêm các dòng/hãng khác (Ruckus, Ubiquiti/UniFi, MikroTik, TP-Link, Meganet, Zebra); quản lý tập trung/giới hạn băng thông gói (2–2.5 Mbps/user) quy mô chuỗi. |
-| **Dữ liệu & Báo cáo (Analytics)** | Lưu `portal_sessions` và `audit_events` trong PostgreSQL theo chuẩn sự kiện (`IMPRESSION`, `CONSENT`, `DECLINE`, `GRANT_INITIATED`, `EXPIRED`, `ERROR`) phục vụ đối chiếu log. | Giao diện Dashboard báo cáo real-time, bản đồ phân bố cửa hàng, thống kê New vs Return user, KPI multi-campaign, export Excel. |
+| **Dữ liệu & Báo cáo (Analytics)** | Lưu `portal_sessions` và `audit_events` trong PostgreSQL theo chuẩn sự kiện (`IMPRESSION`, `CLICK` lót đường MVP CTR, `CONSENT`, `DECLINE`, `GRANT_INITIATED`, `EXPIRED`, `ERROR`) phục vụ đối chiếu log. | Giao diện Dashboard báo cáo real-time, bản đồ phân bố cửa hàng, thống kê New vs Return user, KPI multi-campaign, export Excel. |
 | **Xác thực định danh & Marketing nâng cao** | Không thu thập PII thật; chỉ dùng thao tác Đồng ý/Từ chối và dữ liệu giả lập. | SMS OTP, Zalo OA follow, Facebook/TikTok Social Login, tích hợp CRM/POS, kho e-voucher, remarketing tự động, tính phí. |
 | **Hạ tầng, Vận hành & SLA** | 1 VM Linux chạy Docker Compose (`Nginx + FastAPI + PostgreSQL`, thêm profile tùy chọn `--profile radius`), healthcheck cơ bản và kịch bản kiểm tra tài nguyên VM. | Cụm multi-VM HA/DR (HA Proxy, MongoDB, Redis, RabbitMQ, Elasticsearch, Kubernetes/Helm), NMS giám sát 1.000 điểm, trực SLA 24/7 (15 phút phần mềm / 4 giờ hạ tầng). |
 
@@ -40,9 +40,9 @@ Tài liệu tham chiếu thương mại (`Wifi Marketing solution for store_sent
 
 * **Tuần 1 — Thiết kế dữ liệu, Hợp đồng Adapter & Kiểm kê Lab AP22:**
   * **Dev 1:**
-    * Kiểm tra hiện trạng repository (xác nhận chưa có `v0.1.0-poc`; giữ nguyên chưa khởi tạo code cho tới khi qua Review #1 / PO duyệt).
-    * Thiết kế **PostgreSQL Schema mức PoC** gồm `projects`, `deployment_sites`, `portal_sessions` (vòng đời `INIT -> CONSENTED / DECLINED -> GRANT_INITIATED -> EXPIRED / ERROR`, cập nhật nguyên tử `WHERE status = 'INIT' AND expires_at > NOW()`) và `audit_events` (lót sẵn event types chuẩn cho cả đối chiếu log PoC lẫn tính `Impression / Click / CTR` ở MVP), kèm bộ seed dữ liệu giả lập cho `proj-demo-a` và `proj-demo-b`.
-    * Soạn thảo và chuẩn hóa **Hợp đồng Adapter (`VendorAdapter`)** cho `hpe_instant_on` + `mock` (dev-only), tách rời hoàn toàn logic lõi Portal khỏi đặc thù từng hãng (giữ interface đủ tổng quát để sau PoC mở rộng thêm các hãng khác như Ruckus/UniFi/MikroTik mà không sửa state machine lõi).
+    * Kiểm tra hiện trạng repository (xác nhận `main` tại `79d51c8` chưa có `v0.1.0-poc` hay code ứng dụng; 2 nhánh chuẩn bị kỹ thuật `feat/poc-scaffold` và `feat/db-schema-and-adapter-contract` được giữ độc lập, chưa hợp nhất vào `main` cho tới khi qua Review #1 / PO duyệt — xem `CTIN/Reports/Report_09.12.26.md`).
+    * Thiết kế và chuẩn bị **PostgreSQL 16+ Schema & Seed mức PoC** (`001_schema.sql`, `002_seed_demo.sql`, `PortalRepository`, `state_machine.py` đã dựng sẵn trên `feat/db-schema-and-adapter-contract` với `22/22` `pytest` passed) gồm `projects`, `deployment_sites`, `portal_sessions` (vòng đời `INIT -> CONSENTED / DECLINED -> GRANT_INITIATED -> EXPIRED / ERROR`, cập nhật nguyên tử `WHERE status = 'INIT' AND expires_at > NOW()`) và `audit_events` (lót sẵn event types `IMPRESSION`, `CLICK`, `CONSENT`, `DECLINE`, `GRANT_INITIATED`, `EXPIRED`, `ERROR` + `idx_audit_events_analytics_ctr` cho cả đối chiếu log PoC lẫn tính `Impression / Click / CTR` ở MVP), kèm bộ seed idempotent cho `proj-demo-a` (`site-a-lab-01`) và `proj-demo-b` (`site-b-lab-02`).
+    * Soạn thảo và chuẩn hóa **Hợp đồng Adapter (`VendorAdapter`)** cho `hpe_instant_on` (stub Fail-Closed, chưa điền thông số lab chưa xác minh) + `mock` (dev-only) cùng khung FastAPI/Nginx/Docker (`feat/poc-scaffold`, `33/33` `pytest` passed), tách rời hoàn toàn logic lõi Portal khỏi đặc thù từng hãng (giữ interface đủ tổng quát để sau PoC mở rộng thêm các hãng khác như Ruckus/UniFi/MikroTik mà không sửa state machine lõi).
   * **Network (Anh Nam):** Kiểm kê **HPE Networking Instant On Access Point AP22** (SKU/revision, firmware, chế độ quản lý trên HPE Instant On Cloud Portal — `Private Network Mode` hay `Router Mode`), dựng topology lab (Guest SSID/VLAN riêng, DHCP/DNS — kèm `RFC 8908/8910` nếu hạ tầng lab bật, Firewall cô lập hoàn toàn mạng nội bộ/DB/RADIUS `1812/1813` theo `RFC 2865/2866`, cấu hình `Allowed Domains` walled garden chỉ cho phép `HTTPS 443` tới Lab VM).
   * **PO:** Bàn giao 2 tài liệu baseline gốc (PRD/SRS & Backlog V1.0), cấp quyền truy cập lab/HPE Instant On Cloud Portal, duyệt bộ dữ liệu 2 dự án giả lập và chuẩn bị ký duyệt phạm vi phần cứng AP22.
 
@@ -52,7 +52,7 @@ Tài liệu tham chiếu thương mại (`Wifi Marketing solution for store_sent
 
 > **Mốc Review #1 (Cuối Tuần 2 — Gate "Lab sẵn sàng & Chốt thiết kế"):**
 > - PO ký duyệt bộ tài liệu `Planning/01..05`, kết quả xác minh thực tế trên **HPE Networking Instant On AP22** (`lab-verified`), phương án AAA cho `hpe_instant_on`, `Adapter Contract` và `Test Matrix`.
-> - **Mở cổng triển khai mã nguồn:** Ngay sau khi PO phê duyệt tại Review #1, nhóm mới được phép khởi tạo cấu trúc mã nguồn PoC (`app/`, `tests/`, `nginx/`, `docker-compose.yml`) và triển khai `mock` adapter + `pytest`.
+> - **Mở cổng triển khai & hợp nhất mã nguồn:** Ngay sau khi PO phê duyệt tại Review #1, nhóm mới được phép hợp nhất `feat/db-schema-and-adapter-contract` (DDL/Repository/State Machine) và `feat/poc-scaffold` (FastAPI routers, templates, Nginx TLS, Docker Compose) vào `main`, đồng bộ lời gọi `PortalService` trong `app/routers/portal.py`, gia cố validator Fail-Closed cho `MAC_HASH_SECRET` ngoài môi trường `development`, và kiểm chứng bộ `pytest` hợp nhất cùng stack **PostgreSQL 16 + Nginx TLS 443** thật trên `ubuntu-docker-lab`.
 
 ---
 
@@ -60,11 +60,11 @@ Tài liệu tham chiếu thương mại (`Wifi Marketing solution for store_sent
 
 > **Quy tắc điều phối theo nhân sự (Slide 8):** Nếu nhóm chỉ có **1 Dev**, hoàn thiện lõi Portal + `mock` + `pytest` và luồng cơ bản trên **AP22 thật** trước (qua Review #2) rồi mới mở rộng cấu hình/kiểm thử nâng cao cho RADIUS Accounting & xử lý CNA. Nếu có **2 Dev**, Dev 2 có thể chuẩn bị song song profile `--profile radius` (`FreeRADIUS`), kịch bản `pytest` mở rộng và script đối chiếu log/redaction từ giữa Tuần 3.
 
-* **Tuần 3 — Khởi tạo Codebase (`app/`, `tests/`, `nginx/`, `docker-compose.yml`), `Mock Adapter` & Tích hợp AP22 thật:**
+* **Tuần 3 — Hợp nhất Codebase (`app/`, `tests/`, `nginx/`, `docker-compose.yml`), `Mock Adapter` & Tích hợp AP22 thật:**
   * **Dev 1:**
-    * Khởi tạo cấu trúc repository PoC (`app/`, `tests/`, `nginx/`, `docker-compose.yml`); xác minh `docker compose up/down` chạy thông suốt qua Nginx HTTPS 443 với PostgreSQL trên Docker private network.
-    * Hiện thực lõi FastAPI: resolve ngữ cảnh `(project_id, site_id)` từ DB `deployment_sites` (không tin tham số trình duyệt), kiểm tra `https` + `allowed_grant_hosts` chống Open Redirect, state machine nguyên tử `session_token` dùng 1 lần, Fail-Closed (`400/403/503`, không redirect khi lỗi), structured JSON logging chuẩn UTC (`session_id`, `timestamp_utc`), tuyệt đối không có `if vendor == ...` trong FastAPI.
-    * Hiện thực **`Mock Adapter` (`mock`)** và chạy pass bộ `pytest` tự động cho state machine, Open Redirect, Fail-Closed và 2 dự án mẫu.
+    * Hợp nhất sạch 2 nhánh chuẩn bị (`feat/db-schema-and-adapter-contract` + `feat/poc-scaffold`) lên `main` theo phê duyệt Review #1, cập nhật `app/routers/portal.py` theo chữ ký `PortalRepository`/`PortalService` mới, bổ sung kiểm tra Fail-Closed cho `MAC_HASH_SECRET` khi chạy non-dev, và xác minh `docker compose up/down` chạy thông suốt trên container **PostgreSQL 16 + Nginx HTTPS 443** thực tế (`edge_net` / `internal_db_net`).
+    * Kiểm chứng lõi FastAPI + `PortalRepository`: resolve ngữ cảnh `(project_id, site_id)` từ DB `deployment_sites` (không tin tham số trình duyệt), kiểm tra `https` + `allowed_grant_hosts` chống Open Redirect, state machine nguyên tử `session_token` dùng 1 lần, Fail-Closed (`400/403/503`, không redirect khi lỗi), structured JSON logging chuẩn UTC (`session_id`, `timestamp_utc`, `hash_client_mac`), tuyệt đối không có `if vendor == ...` trong FastAPI.
+    * Hoàn thiện kiểm thử **`Mock Adapter` (`mock`)** và chạy pass trọn bộ `pytest` hợp nhất (state machine nguyên tử, Open Redirect, Fail-Closed, AST zero vendor branching và 2 dự án mẫu) trên cả môi trường container PostgreSQL 16 thật.
     * Hiện thực **`hpe_instant_on` Adapter** theo đúng thông số đã xác minh thực tế trên AP22 lab ở Tuần 2; chạy kiểm thử trên **HPE Networking Instant On AP22 thật** cho các ca: (1) Đồng ý & có Internet trên cả `proj-demo-a` và `proj-demo-b`; (2) Từ chối giữ chặn Internet; (3) Hết hạn login session trên Portal & hết hạn phiên mạng trên AP22; (4) Tamper URL / Open Redirect / Replay / dừng FastAPI hoặc PostgreSQL để chứng minh Fail-Closed và cô lập mạng nội bộ; (5) Sanity check sớm trên **iOS, Android, Windows**.
   * **Network:** Cấu hình External Captive Portal, `Allowed Domains`, session timeout và ACL cô lập Guest VLAN trên AP22/Firewall; xuất log AP22/Portal cùng Dev đối chiếu; lưu bản sao cấu hình rollback đã ẩn bí mật.
 
@@ -122,7 +122,7 @@ Ký hiệu: **R** (*Responsible* — Thực thi chính) · **A** (*Accountable* 
 | :--- | :---: | :---: | :---: | :---: |
 | Đối chiếu baseline, chốt phạm vi AP22 & Entry Gate | C | I | C | **A / R** |
 | Thiết kế kiến trúc Portal, DB Schema, Adapter Contract | **R** | C | C | **A** |
-| Khởi tạo mã nguồn (`app/`, `tests/`, `nginx/`, `docker-compose.yml`) & `Mock Adapter` (sau Review #1) | **R** | C | I | **A** (duyệt Review #1) |
+| Chuẩn bị, hợp nhất mã nguồn (`app/`, `tests/`, `nginx/`, `docker-compose.yml`) & `Mock Adapter` lên `main` (sau Review #1) | **R** | C | I | **A** (duyệt Review #1) |
 | Topology lab, Guest SSID/VLAN, Firewall cô lập, `Allowed Domains`, cấu hình AP22 & rollback | C | I | **R** | **A** |
 | Adapter `hpe_instant_on` (**Instant On AP22**), 2 dự án mẫu & nhánh RADIUS (`--profile radius`, nếu bật) | **R** | C (hoặc **R** phần RADIUS/test nếu có) | C | **A** (chốt AAA) |
 | Thực thi Test Matrix (`3/3` OS trên AP22 thật) & đối chiếu log `UTC ±5s` | **R** | **R** | **R** | I |

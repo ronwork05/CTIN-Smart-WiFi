@@ -2,7 +2,7 @@
 
 **CTIN Smart WiFi V1.0 (PoC)** — Giải pháp WiFi Marketing cho thuê theo dự án.
 
-> **Trạng thái hiện tại:** **Planning (`Draft — chờ Review #1 / PO Approval`)**. Hạ tầng Ubuntu Lab VM (`ubuntu-docker-lab`) đã hoàn tất điều kiện tiên quyết W1 (Python `3.14.4` + `~/.venv`, `pytest 9.2.0`, Docker Engine `29.10.1` non-root, Docker Compose `v5.8.1`, Git `2.53.0`, `Etc/UTC` + NTP active). Bộ khung mã nguồn khởi tạo (`app/`, `tests/`, `nginx/`, `docker-compose.yml`) và kích hoạt đồng hồ Entry Gate chỉ được triển khai **sau khi qua Mốc Review #1 và có phê duyệt của PO**.
+> **Trạng thái hiện tại (cập nhật 09/12/2026):** **Planning (`Draft — chờ Review #1 / PO Approval`)**. Nhánh `main` (`79d51c8`, gồm 8 file theo dõi `.gitignore`, `README.md`, `Planning/README.md`, `Planning/01..05`) giữ nguyên bộ đặc tả chưa hợp nhất mã nguồn ứng dụng, **chưa kích hoạt Entry Gate và chưa gắn tag `v0.1.0-poc`**. Hạ tầng Ubuntu Lab VM (`ubuntu-docker-lab`) đã hoàn tất điều kiện tiên quyết W1 (Python `3.14.4` + `~/.venv`, `pytest 9.2.0`, Docker Engine `29.10.1` non-root, Docker Compose `v5.8.1`, Git `2.53.0`, `Etc/UTC` + NTP active). Đồng thời, **2 nhánh chuẩn bị kỹ thuật độc lập** (`feat/poc-scaffold` tại `ac6dffd` với `33/33` `pytest` passed, và `feat/db-schema-and-adapter-contract` tại `cc69917` với `22/22` `pytest` passed trên SQLite cục bộ) đã được dựng sẵn và rà soát trong `CTIN/Reports/Report_09.12.26.md` — đang **chờ Review #1 / PO phê duyệt** trước khi hợp nhất lên `main` hoặc gắn `v0.1.0-poc`.
 
 ---
 
@@ -17,13 +17,13 @@
 ## 2. Kiến trúc & Nguyên tắc bảo mật cốt lõi
 
 - **Topology & Stack dự kiến (Linux VM):**
-  - **Nginx (`HTTPS 443`):** Reverse proxy kết thúc TLS, chuyển tiếp `X-Forwarded-For` và `X-Request-ID`.
-  - **FastAPI Portal:** Tầng điều khiển lõi tích hợp qua giao diện `VendorAdapter` chuẩn hóa (**tuyệt đối không có `if vendor == ...` trong FastAPI**).
-  - **PostgreSQL (Docker Private Network):** Không publish port ra ngoài host VM; lưu 4 bảng cốt lõi (`projects`, `deployment_sites`, `portal_sessions`, `audit_events`).
+  - **Nginx (`HTTPS 443`):** Reverse proxy kết thúc TLS (`TLS 1.2/1.3`), chuyển tiếp `X-Forwarded-For` và `X-Request-ID`, đặt `proxy_redirect off` và `proxy_intercept_errors on` (trả `503` Fail-Closed).
+  - **FastAPI Portal:** Tầng điều khiển lõi tích hợp qua giao diện `VendorAdapter` 6 phương thức chuẩn (`capabilities()`, `parse_entry_request()`, `validate_grant_target()`, `build_grant_action()`, `build_decline_action()`, `extract_reconciliation_keys()`) — **tuyệt đối không có `if vendor == ...` trong FastAPI**.
+  - **PostgreSQL (`postgres:16-alpine` trên `internal_db_net` với `internal: true`):** Cô lập hoàn toàn trên mạng nội bộ Docker (tách biệt với `edge_net`), không publish port ra ngoài host VM; lưu 4 bảng cốt lõi (`projects`, `deployment_sites`, `portal_sessions`, `audit_events`).
   - **FreeRADIUS (tùy chọn `--profile radius`):** Lắng nghe `UDP 1812` (Auth, `RFC 2865`) và `UDP 1813` (Accounting `Start`/`Interim-Update`/`Stop`, `RFC 2866`), tách biệt hoàn toàn khỏi Guest VLAN và chỉ mở cho mạng quản trị AP22/lab khi cấu hình RADIUS được xác minh & PO duyệt.
 - **Multi-tenant phía máy chủ:** Resolve `(project_id, site_id)` từ bảng `deployment_sites` cho 2 cấu hình dự án mẫu giả lập (`proj-demo-a` / `site-a-lab-01`, `proj-demo-b` / `site-b-lab-02`); không tin tham số định danh do trình duyệt gửi.
-- **Chống Open Redirect:** Đích cấp quyền bắt buộc dùng scheme `https` và thuộc danh sách trắng `allowed_grant_hosts` của từng site.
-- **State Machine & Chống Replay nguyên tử:** Vòng đời `session_token` dùng một lần (`INIT` -> `CONSENTED` / `DECLINED` / `EXPIRED` / `ERROR`, và `GRANT_INITIATED`) được cập nhật nguyên tử trong PostgreSQL bằng `UPDATE ... WHERE status = 'INIT' AND expires_at > NOW()`.
+- **Chống Open Redirect:** Đích cấp quyền bắt buộc dùng scheme `https` và thuộc danh sách trắng `allowed_grant_hosts` của từng site (kiểm tra ở cả Adapter và Defense-in-depth trong `PortalService`).
+- **State Machine, Chống Replay nguyên tử & Event Model:** Vòng đời `portal_sessions.status` (`INIT`, `CONSENTED`, `DECLINED`, `GRANT_INITIATED`, `EXPIRED`, `ERROR`) với `session_token` dùng một lần được cập nhật nguyên tử trong PostgreSQL bằng `UPDATE ... WHERE status = 'INIT' AND expires_at > NOW()`; bảng `audit_events.event_type` chuẩn hóa (`IMPRESSION`, `CLICK` lót đường MVP CTR, `CONSENT`, `DECLINE`, `GRANT_INITIATED`, `EXPIRED`, `ERROR`).
 - **Fail-Closed & Cô lập mạng:** Từ chối, hết hạn, tham số sai, vi phạm whitelist hoặc sự cố Portal/DB/AAA đều trả lỗi an toàn (`400`/`403`/`503`), **không redirect cấp quyền** và giữ chặn Internet (yêu cầu tắt Fail-Open/Bypass trên AP22). Guest VLAN bị cô lập hoàn toàn khỏi mạng nội bộ CTIN.
 - **Đối chiếu log:** Đồng bộ thời gian hệ thống chuẩn **UTC (`±5s`)**; khớp `session_id`, `client_mac_hash`/`client_mac`, `ap_mac`, `timestamp_utc` và `Acct-Session-Id` (nếu bật RADIUS Accounting).
 
@@ -43,20 +43,35 @@
 > **Tài liệu đồng hành trên Google Drive (`CTIN/`):**
 > - `README/PROJECT_CONTEXT.md` *(tài liệu ngữ cảnh sống của dự án)* & `Hướng Dẫn Thiết Lập Môi Trường & Làm Việc Với CTIN-Smart-WiFi.md`
 > - `Docs for Research/CTIN_SmartWiFi_Network_Fundamentals_and_AP22_Flow.md` + chuẩn tham chiếu `RFC 2865`, `RFC 2866`, `RFC 8908`, `RFC 8910`
-> - `Reports/CTIN_AP22_4_Component_Flow.png` *(sơ đồ 4 thành phần / 4 chặng / 13 bước)* & `Reports/Report_08.12.26.md` *(báo cáo tổng hợp chuẩn hóa Review #1)*
+> - `Reports/CTIN_AP22_4_Component_Flow.png` *(sơ đồ 4 thành phần / 4 chặng / 13 bước)*, `Reports/Report_08.12.26.md` *(mốc chuẩn hóa AP22 ngày 08/12)* & `Reports/Report_09.12.26.md` *(báo cáo rà soát repo, 2 nhánh chuẩn bị kỹ thuật & trạng thái Review #1 ngày 09/12/2026)*
 
 ---
 
-## 4. Lộ trình khởi tạo mã nguồn & Kiểm thử (Sau Review #1 / PO Approval)
+## 4. Trạng thái nhánh chuẩn bị kỹ thuật & Lộ trình hợp nhất sau Review #1
 
-Sau khi PO phê duyệt bộ đặc tả tại **Review #1**, cấu trúc dự kiến sẽ được dựng gồm:
+Tính đến ngày **09/12/2026** (chi tiết tại `CTIN/Reports/Report_09.12.26.md`), repository đang duy trì kỷ luật tách bạch giữa nhánh `main` (chỉ chứa tài liệu đặc tả) và 2 nhánh chuẩn bị kỹ thuật độc lập chưa merge:
 
-- `app/` — FastAPI core, PostgreSQL repository/migrations, `VendorAdapter` (`hpe_instant_on`, `mock`)
-- `tests/` — Bộ kiểm thử tự động `pytest` (state machine nguyên tử, Open Redirect/Fail-Closed, `mock` adapter)
+| Nhánh | Commit | Phạm vi hiện có | Kết quả kiểm chứng cục bộ | Trạng thái quản trị |
+| :--- | :---: | :--- | :--- | :--- |
+| `main` | `79d51c8` | `.gitignore` (6 dòng), `README.md`, `Planning/01..05` (`8` file theo dõi; chưa có code ứng dụng) | Đã đồng bộ đặc tả AP22 & W1 Lab VM | **Draft — Chờ Review #1 / PO Approval** (chưa gắn `v0.1.0-poc`) |
+| `feat/poc-scaffold` | `ac6dffd` | Khung FastAPI (`app/main.py`, `routers/`, `templates/`), `VendorAdapter`, `Dockerfile`, `docker-compose.yml` (`edge_net`, `internal_db_net`, `--profile radius`), `nginx/` TLS, `tests/` (`41` file) | `pytest -v`: **33/33 passed** *(SQLite cục bộ)* | Chờ Review #1 / PO Approval trước khi hợp nhất |
+| `feat/db-schema-and-adapter-contract` | `cc69917` | DDL PostgreSQL 16+ (`001_schema.sql`), seed cố định (`002_seed_demo.sql`), `PortalRepository`, `state_machine.py`, ORM đồng bộ (`CLICK`, `CHECK`, index CTR), `VendorAdapter` & AST/extensibility tests (`25` file) | `pytest -v`: **22/22 passed** *(SQLite + biên dịch SQL PostgreSQL)* | Chờ Review #1 / PO Approval trước khi hợp nhất |
+
+### Lộ trình hợp nhất & kiểm chứng sau khi PO phê duyệt (`Review #1 Passed`)
+
+1. **Hợp nhất sạch 2 nhánh vào `main`:** Lấy nền tảng dữ liệu/repository (`001_schema.sql`, `002_seed_demo.sql`, `models.py`, `repositories.py`, `state_machine.py`, `seed.py`, `portal_service.py`) từ `feat/db-schema-and-adapter-contract` ghép với lớp HTTP/Nginx/Docker từ `feat/poc-scaffold`; cập nhật `app/routers/portal.py` theo chữ ký `PortalService` mới và chạy toàn bộ bộ test hợp nhất (`55` test case).
+2. **Gia cố bảo mật runtime (`app/config.py`):** Bổ sung validator Fail-Closed từ chối khởi động nếu `MAC_HASH_SECRET` còn dùng giá trị mặc định hoặc `CHANGE_ME_*` ngoài môi trường `development`.
+3. **Đồng nhất môi trường chạy (`TC-E01`):** Lưu ý `Dockerfile` sử dụng `python:3.12-slim` trong khi host `ubuntu-docker-lab` đang dùng Python `3.14.4` — mọi kiểm thử tái lập chạy qua Docker Compose để bảo đảm runtime đồng nhất, đồng thời thực thi kiểm thử E2E trên container **PostgreSQL 16 + Nginx TLS 443** thực tế trên `ubuntu-docker-lab`.
+4. **Tích hợp phần cứng thật (`hpe_instant_on`):** Chỉ triển khai `HpeInstantOnAdapter` (và `--profile radius` nếu chọn Nhánh A) sau khi thu thập đầy đủ thông số `lab-verified` trên **HPE Networking Instant On AP22** cùng Network (Anh Nam).
+
+Cấu trúc dự kiến sau khi hợp nhất lên `main` gồm:
+
+- `app/` — FastAPI core (`routers/`, `services/`, `logging_config.py`), PostgreSQL DDL/repository/state machine (`db/`), `VendorAdapter` (`hpe_instant_on`, `mock`)
+- `tests/` — Bộ kiểm thử tự động `pytest` (state machine nguyên tử, Open Redirect/Fail-Closed, AST zero vendor branching, `mock` adapter & mô phỏng mở rộng đa hãng)
 - `nginx/` — Cấu hình Nginx TLS reverse proxy (`HTTPS 443`)
-- `docker-compose.yml` — Khởi chạy `nginx`, `fastapi-portal`, `postgres` (private network) và profile tùy chọn `--profile radius`
+- `docker-compose.yml` — Khởi chạy `nginx`, `fastapi-portal`, `postgres` (`internal_db_net`) và profile tùy chọn `--profile radius`
 
-Các lệnh kiểm chứng tiêu chuẩn trên Ubuntu Lab VM (sau khi dựng mã nguồn):
+Các lệnh kiểm chứng tiêu chuẩn trên Ubuntu Lab VM (`ubuntu-docker-lab`, sau khi hợp nhất mã nguồn):
 
 ```bash
 # Kiểm tra đồng bộ đồng hồ UTC cho đối chiếu log (±5s)
@@ -65,7 +80,7 @@ timedatectl status   # Kỳ vọng: Time zone: Etc/UTC, NTP service: active, Sys
 # Chạy unit/integration test tự động (state machine, Fail-Closed, Open Redirect, mock adapter)
 pytest
 
-# Dựng và dừng stack dịch vụ PoC
+# Dựng và dừng stack dịch vụ PoC (khuyến nghị chạy qua Docker để đồng nhất Python 3.12-slim & PG 16)
 docker compose up -d
 docker compose down
 ```
@@ -75,4 +90,5 @@ docker compose down
 ## 5. Quy tắc bảo mật & Quản trị tài liệu
 
 - **Tuyệt đối không commit** file `.env`, secret, API key, RADIUS shared secret, token, dữ liệu PII hoặc địa chỉ MAC thật của người dùng/thiết bị cá nhân lên repository.
+- **Quản trị nhánh & nghiệm thu:** Không merge `feat/poc-scaffold` / `feat/db-schema-and-adapter-contract` vào `main` và không gắn tag `v0.1.0-poc` khi chưa có phê duyệt của PO tại Review #1; kết quả `pytest` trên `mock` chỉ xác minh logic phần mềm cục bộ và **không thay thế** Gate `3/3` OS trên **HPE Networking Instant On AP22** thật.
 - Mọi ảnh chụp, log và bằng chứng đối chiếu trước khi chia sẻ phải đi qua quy trình ẩn dữ liệu (**redaction**) tại [Planning/04-test-matrix-and-acceptance.md](./Planning/04-test-matrix-and-acceptance.md).

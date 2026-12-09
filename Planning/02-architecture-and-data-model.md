@@ -6,7 +6,7 @@ Tài liệu này mô tả kiến trúc triển khai trên Lab VM, ranh giới tr
 
 ## 1. Sơ đồ kiến trúc PoC (Control Plane vs Data Plane)
 
-Kiến trúc bám sát Slide 4 (`CTIN_SmartWiFi_V1_Kickoff_PoC.pptx`), tích hợp ranh giới tách cổng `HTTPS 443` / `RADIUS 1812-1813` tham chiếu từ `Wifi Marketing solution for store_sent.pdf` (trang 21), chuẩn giao thức `RFC 2865`/`RFC 2866` (RADIUS Auth/Accounting `1812/1813`), `RFC 8908`/`RFC 8910` (Captive Portal API & DHCP Option 114 / IPv6 RA Option 37) và sơ đồ 4 thành phần 13 bước (`CTIN/Reports/CTIN_AP22_4_Component_Flow.png`, `CTIN/Docs for Research/CTIN_SmartWiFi_Network_Fundamentals_and_AP22_Flow.md`). Nhánh `FreeRADIUS` được đặt dưới dạng Docker Compose profile tùy chọn (`--profile radius`) để kích hoạt cho **HPE Networking Instant On Access Point AP22** sau khi xác minh thực tế phương thức AAA trên lab và được PO phê duyệt.
+Kiến trúc bám sát Slide 4 (`CTIN_SmartWiFi_V1_Kickoff_PoC.pptx`), tích hợp ranh giới tách cổng `HTTPS 443` / `RADIUS 1812-1813` tham chiếu từ `Wifi Marketing solution for store_sent.pdf` (trang 21), chuẩn giao thức `RFC 2865`/`RFC 2866` (RADIUS Auth/Accounting `1812/1813`), `RFC 8908`/`RFC 8910` (Captive Portal API & DHCP Option 114 / IPv6 RA Option 37), sơ đồ 4 thành phần 13 bước (`CTIN/Reports/CTIN_AP22_4_Component_Flow.png`, `CTIN/Docs for Research/CTIN_SmartWiFi_Network_Fundamentals_and_AP22_Flow.md`) và rà soát khung kỹ thuật ngày 09/12/2026 tại `CTIN/Reports/Report_09.12.26.md`. Nhánh `FreeRADIUS` được đặt dưới dạng Docker Compose profile tùy chọn (`--profile radius`) để kích hoạt cho **HPE Networking Instant On Access Point AP22** sau khi xác minh thực tế phương thức AAA trên lab và được PO phê duyệt.
 
 ```mermaid
 flowchart TD
@@ -40,7 +40,7 @@ flowchart TD
 
 ### Quy tắc cách ly mạng bắt buộc
 - **Guest VLAN:** Trước khi cấp quyền, khách chỉ được phép DNS, DHCP (hỗ trợ `RFC 8910` Option 114 / IPv6 RA Option 37 cho `RFC 8908` Captive Portal API nếu hạ tầng lab bật) và `HTTPS 443` tới `Nginx` (cùng các domain tối thiểu trong `Allowed Domains` / walled garden bắt buộc của **AP22** nếu có). **Cấm tuyệt đối** Guest VLAN truy cập vào dải mạng nội bộ CTIN, SSH VM, PostgreSQL port, hoặc cổng RADIUS `1812/1813`.
-- **Docker Private Network:** `PostgreSQL` chỉ lắng nghe trên bridge network nội bộ của Docker Compose, không publish port ra host VM.
+- **Docker Private Network & Edge Isolation:** Trên nhánh chuẩn bị `feat/poc-scaffold` (chờ Review #1 để hợp nhất lên `main`), `docker-compose.yml` tách 2 mạng Docker (`edge_net` cho `nginx:1.27-alpine` <-> `fastapi-portal` và `internal_db_net` với `internal: true` cho `postgres:16-alpine`), không publish port PostgreSQL ra host VM. Cấu hình Nginx (`TLS 1.2/1.3`) đặt `proxy_redirect off` và `proxy_intercept_errors on` -> `503` (Fail-Closed).
 - **Tách riêng kênh AAA:** Khi bật `FreeRADIUS` (`--profile radius`), cổng UDP `1812` (Authentication, `RFC 2865`) và `1813` (Accounting `Start`/`Interim-Update`/`Stop`, `RFC 2866`) chỉ nhận kết nối từ IP/subnet của **AP22** hoặc mạng quản trị lab, tuyệt đối không mở tới Guest VLAN.
 
 ---
@@ -111,8 +111,8 @@ sequenceDiagram
 ### Nguyên tắc bảo mật cốt lõi trong luồng xử lý
 1. **Không dùng "ẩn tham số" để chống giả mạo:** Mọi tham số đi qua trình duyệt khách đều có thể bị xem và sửa đổi. Do đó:
    - Ngữ cảnh `(project_id, site_id, vendor)` **phải được resolve phía server** từ bảng ánh xạ `deployment_sites` trong PostgreSQL dựa trên định danh AP/SSID/entry point đã đăng ký trước.
-   - Đích cấp quyền (như URL đích cấp quyền/xác thực của **HPE Networking Instant On AP22** hoặc adapter đã đăng ký) **phải vượt qua whitelist host/scheme** (`https` + `allowed_grant_hosts`) trong cấu hình để chống lỗ hổng **Open Redirect**.
-   - Ngay ở lần tải trang đầu tiên (`GET /portal`), server lưu toàn bộ ngữ cảnh đã xác thực vào PostgreSQL dưới một **`session_token` ngẫu nhiên** (opaque token, chỉ dùng 1 lần, login TTL ngắn ví dụ 5 phút). Khi khách bấm nút, client chỉ gửi lại `session_token`, còn FastAPI đọc toàn bộ ngữ cảnh từ DB.
+   - Đích cấp quyền (như URL đích cấp quyền/xác thực của **HPE Networking Instant On AP22** hoặc adapter đã đăng ký) **phải vượt qua whitelist host/scheme** (`https` + `allowed_grant_hosts`) trong cấu hình để chống lỗ hổng **Open Redirect** (kiểm tra ở cả `VendorAdapter.validate_grant_target()` và cơ chế defense-in-depth trong `PortalService` trước khi trả `GrantAction`).
+   - Ngay ở lần tải trang đầu tiên (`GET /portal`), server lưu toàn bộ ngữ cảnh đã xác thực vào PostgreSQL dưới một **`session_token` ngẫu nhiên** (opaque token, chỉ dùng 1 lần, login TTL ngắn ví dụ 5 phút). Khi khách bấm nút, client chỉ gửi lại `session_token`, còn FastAPI đọc toàn bộ ngữ cảnh từ DB và thực thi cập nhật nguyên tử `UPDATE portal_sessions SET status = ..., decided_at = NOW() WHERE session_token = ... AND status = 'INIT' AND expires_at > NOW()` (đã dựng mẫu tại `app/db/state_machine.py` và `PortalRepository` trên nhánh `feat/db-schema-and-adapter-contract`, chờ Review #1 hợp nhất lên `main`).
 2. **Xác nhận mở mạng thực tế:** FastAPI ghi `GRANT_INITIATED` khi phát lệnh/hành động cấp quyền cho khách, nhưng chỉ khẳng định cấp quyền thành công sau khi đối chiếu với log thiết bị mạng (HPE Instant On Cloud Portal / AP22) hoặc bản tin **RADIUS Accounting `Start`** (`Acct-Session-Id`, `RFC 2866`).
 3. **Xử lý hết hạn phiên mạng (Network Session Expiry):** Khi hết thời gian sử dụng Internet đã cấp (ví dụ 15–30 phút trong lab), **AP22** chủ động thu hồi quyền và đưa khách về trạng thái pre-auth (chặn Internet, buộc mở lại trang chào cho phiên mới; kèm bản tin **RADIUS Accounting `Interim-Update` (nếu bật) và `Stop`** theo `RFC 2866` nếu bật RADIUS).
 
@@ -121,6 +121,8 @@ sequenceDiagram
 ## 4. Mô hình dữ liệu PostgreSQL mức PoC (lót đường MVP)
 
 Schema PoC gồm **4 bảng cốt lõi**, vừa gọn cho PoC vừa chuẩn hóa event model để lên MVP tính ngay được `Impression`, `Click (Consent)`, `CTR`, thống kê theo điểm phát (`Venue`) và theo giờ.
+
+> **Trạng thái chuẩn bị DDL & Repository (09/12/2026 — chờ Review #1 merge lên `main`):** Toàn bộ DDL PostgreSQL 16+ (`app/db/sql/001_schema.sql`), bộ seed cố định (`002_seed_demo.sql`), lớp `PortalRepository` (`app/db/repositories.py`), `app/db/state_machine.py` và ORM `app/db/models.py` đã được dựng sẵn trên nhánh `feat/db-schema-and-adapter-contract` (`22/22` `pytest` passed; xem `CTIN/Reports/Report_09.12.26.md`).
 
 ```mermaid
 erDiagram
@@ -165,6 +167,7 @@ erDiagram
         varchar ap_mac
         varchar os_family
         text validated_grant_url
+        jsonb entry_metadata_json
         timestamptz expires_at
         timestamptz decided_at
         timestamptz created_at
@@ -186,7 +189,8 @@ erDiagram
     }
 ```
 
-### Quy ước trạng thái & loại sự kiện chuẩn
+### Quy ước trạng thái, ràng buộc DDL & loại sự kiện chuẩn
+- **Ràng buộc DDL PostgreSQL 16+ (`001_schema.sql`):** Thiết lập `SET TIME ZONE 'UTC'`, dùng `TIMESTAMPTZ` & `JSONB`; các ràng buộc `CHECK` gồm `portal_sessions.status` (6 giá trị), `audit_events.event_type` (7 giá trị), `login_ttl_seconds > 0`, `jsonb_typeof(allowed_grant_hosts) = 'array'`, khóa duy nhất `uq_deployment_sites_vendor_ap UNIQUE (vendor, ap_identifier)`, và 6 index (gồm `idx_portal_sessions_status_expires` và `idx_audit_events_analytics_ctr (project_id, site_id, event_type, timestamp_utc)` phục vụ thống kê CTR/Venue theo giờ ở MVP). Trường `entry_metadata_json` chỉ lưu metadata kỹ thuật không chứa PII/MAC thô hay secret.
 - **Trạng thái `portal_sessions.status`:**
   - `INIT`: Phiên vừa được tạo sau khi resolve ngữ cảnh & kiểm tra whitelist thành công.
   - `CONSENTED`: Khách đã bấm Đồng ý hợp lệ (chuyển tiếp ngay sang bước sinh hành động cấp quyền).
@@ -196,7 +200,8 @@ erDiagram
   - `ERROR`: Lỗi kiểm tra ngữ cảnh, sai whitelist, hoặc lỗi adapter/AAA.
 - **Loại sự kiện `audit_events.event_type`:**
   - `IMPRESSION`: Trang chào được tạo và trả thành công cho thiết bị khách.
-  - `CONSENT`: Khách bấm Đồng ý hợp lệ (tương ứng chỉ số *Click* trong báo cáo WiFi Marketing).
+  - `CLICK`: Đã đăng ký sẵn trong `CHECK` constraint và `idx_audit_events_analytics_ctr` để lên MVP đo phễu `IMPRESSION -> CLICK -> CONSENT` / `CTR` không cần migrate phá vỡ schema (trong PoC, thao tác đồng ý ghi `CONSENT`).
+  - `CONSENT`: Khách bấm Đồng ý hợp lệ (tương ứng chỉ số *Click* trong báo cáo WiFi Marketing PoC).
   - `DECLINE`: Khách bấm Từ chối.
   - `GRANT_INITIATED`: Đã phát hành động cấp quyền sang AP/AAA (kèm `correlation_key` để ghép log thiết bị).
   - `EXPIRED`: Phiên đăng nhập hết hạn khi thao tác.
@@ -210,7 +215,7 @@ Toàn bộ thông tin dưới đây là **dữ liệu giả lập** phục vụ 
 | `proj-demo-a` | Dự án Demo A (Mô hình Cửa hàng) | `site-a-lab-01` | Điểm lab A — Khu vực Quầy mẫu 01 | `Chào mừng đến Dự án Demo A — Free Guest WiFi` |
 | `proj-demo-b` | Dự án Demo B (Mô hình Sảnh sự kiện) | `site-b-lab-02` | Điểm lab B — Khu vực Sảnh mẫu 02 | `Chào mừng đến Dự án Demo B — Sự kiện khách mời` |
 
-> **Quy ước trường `vendor` trong PoC:** `hpe_instant_on` (dùng cho kiểm thử phần cứng thật **HPE Networking Instant On Access Point AP22**) hoặc `mock` (chỉ phục vụ phát triển/kiểm thử cục bộ).
+> **Quy ước trường `vendor` & Seed PoC (`002_seed_demo.sql`):** Trường `vendor` chỉ nhận `hpe_instant_on` (kiểm thử phần cứng thật **HPE Networking Instant On Access Point AP22**) hoặc `mock` (chỉ phục vụ phát triển/kiểm thử cục bộ). Script `002_seed_demo.sql` nạp idempotent (`ON CONFLICT DO NOTHING`) cho `proj-demo-a` (`site-a-lab-01`, `mock-ap-01`) và `proj-demo-b` (`site-b-lab-02`, `mock-ap-02`) với `vendor = 'mock'`, `allowed_grant_hosts = ["mock-ap.local"]`, `login_ttl_seconds = 300`, và **cố ý không seed site `hpe_instant_on` thật** trước khi hoàn tất xác minh lab AP22 (`A-02`, `A-06`).
 
 ---
 
@@ -225,7 +230,7 @@ Toàn bộ thông tin dưới đây là **dữ liệu giả lập** phục vụ 
 | **Session Replay / Race Condition** | Dùng lại một `session_token` đã bấm Đồng ý nhiều lần hoặc bấm sau khi hết hạn. | Cập nhật trạng thái nguyên tử (`UPDATE ... WHERE status = 'INIT' AND expires_at > NOW()`) trong PostgreSQL; token chỉ dùng 1 lần. |
 | **Bypass Walled Garden / Xâm nhập mạng nội bộ** | Khách truy cập trực tiếp IP nội bộ CTIN, PostgreSQL, cổng RADIUS `1812/1813`, hoặc cổng quản trị VM từ SSID khách. | Firewall / Guest VLAN cô lập hoàn toàn dải mạng nội bộ; PostgreSQL chỉ chạy trên Docker private network; FreeRADIUS (nếu bật) chặn hoàn toàn từ Guest VLAN; chỉ mở `HTTPS 443` tới Nginx. |
 | **Portal / DB / RADIUS Downtime gây Fail-Open** | Container FastAPI, PostgreSQL hoặc FreeRADIUS bị dừng/treo khiến AP tự cho khách ra Internet không qua trang chào. | Tắt mọi cấu hình fail-open/bypass trên **AP22**; trả `503` không redirect khi lỗi nội bộ; kiểm chứng test case dừng container vẫn giữ chặn Internet 100%. |
-| **Lộ Secret hoặc PII trong bằng chứng bàn giao** | Log hoặc file cấu hình chụp gửi PO còn sót RADIUS secret, API key, hoặc MAC/IP thật. | Tách secret ra `.env` (không commit); lưu `client_mac_hash` hoặc áp dụng quy trình ẩn dữ liệu (`redaction`) trước khi xuất bộ bằng chứng. |
+| **Lộ Secret hoặc PII trong bằng chứng bàn giao** | Log hoặc file cấu hình chụp gửi PO còn sót RADIUS secret, API key, hoặc MAC/IP thật. | Tách secret ra `.env` (không commit); băm MAC bằng HMAC-SHA256 (`hash_client_mac()`) và tự động che trường nhạy cảm qua `sanitize_log_extra()`; khi hợp nhất lên `main` bổ sung validator Fail-Closed từ chối khởi động nếu `MAC_HASH_SECRET` còn giá trị mặc định/placeholder ngoài môi trường `development`; áp dụng quy trình `redaction` trước khi xuất bộ bằng chứng. |
 
 ### Định hướng tiến hóa từ PoC lên MVP (từ tham chiếu IWIFI PRO)
 1. **Tiến hóa 5 module:** Lõi `FastAPI Portal` của PoC chính là hạt nhân cho module **Delivery**; schema `audit_events` lót đường cho module **Analytics**; nhánh `--profile radius` mở rộng thành cụm **RADIUS** riêng khi cần quản trị băng thông/gói cước; sau đó mới bổ sung **CMS** (Portal Builder/duyệt chiến dịch) và **NMS** (giám sát cụm AP).
