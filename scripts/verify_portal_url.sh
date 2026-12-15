@@ -10,17 +10,19 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: ./scripts/verify_portal_url.sh --domain <portal-domain> [--ip <lab-ip>] [--insecure]
+Usage: ./scripts/verify_portal_url.sh --domain <portal-domain> [--ip <lab-ip>] [--cacert <ca.crt> | --insecure]
 
 Options:
   --domain <portal-domain>   Required FQDN of the portal URL (https://<portal-domain>/portal)
   --ip <lab-ip>              Optional IP of ubuntu-docker-lab (uses curl --resolve if DNS is not set)
+  --cacert <ca.crt>          Verify TLS against a trusted/local Root CA certificate
   --insecure                 Pass -k to curl (ONLY for self-signed smoke-test; omit for trusted CA)
 EOF
 }
 
 PORTAL_DOMAIN=""
 LAB_IP=""
+CACERT_PATH=""
 INSECURE="false"
 
 while [[ $# -gt 0 ]]; do
@@ -31,6 +33,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --ip)
             LAB_IP="${2:-}"
+            shift 2
+            ;;
+        --cacert)
+            CACERT_PATH="${2:-}"
             shift 2
             ;;
         --insecure)
@@ -60,6 +66,16 @@ if [[ ! "${PORTAL_DOMAIN}" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-
     exit 1
 fi
 
+if [[ -n "${CACERT_PATH}" && "${INSECURE}" == "true" ]]; then
+    echo "ERROR: Cannot combine --cacert and --insecure." >&2
+    exit 1
+fi
+
+if [[ -n "${CACERT_PATH}" && ! -f "${CACERT_PATH}" ]]; then
+    echo "ERROR: --cacert file not found: '${CACERT_PATH}'" >&2
+    exit 1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "${REPO_ROOT}"
@@ -72,7 +88,10 @@ else
     TLS_TARGET="${PORTAL_DOMAIN}:443"
 fi
 
-if [[ "${INSECURE}" == "true" ]]; then
+if [[ -n "${CACERT_PATH}" ]]; then
+    echo "[INFO] Verifying TLS certificate chain against CA: ${CACERT_PATH}"
+    CURL_ARGS+=(--cacert "${CACERT_PATH}")
+elif [[ "${INSECURE}" == "true" ]]; then
     echo "[WARN] --insecure enabled: TLS certificate trust is NOT verified (smoke-test only)."
     CURL_ARGS+=(-k)
 fi
@@ -154,10 +173,24 @@ docker compose exec -T nginx nginx -t
 echo "[PASS] nginx -t OK"
 
 echo "== 4. Verify TLS 1.2/1.3 handshake & certificate SAN on 443 =="
-TLS_CERT_INFO="$(
-    openssl s_client -connect "${TLS_TARGET}" -servername "${PORTAL_DOMAIN}" </dev/null 2>/dev/null \
-        | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
-)"
+if [[ -n "${CACERT_PATH}" ]]; then
+    TLS_FULL_OUTPUT="$(
+        openssl s_client -connect "${TLS_TARGET}" -servername "${PORTAL_DOMAIN}" -CAfile "${CACERT_PATH}" -verify_return_error </dev/null 2>&1 || true
+    )"
+    if ! echo "${TLS_FULL_OUTPUT}" | grep -q "Verify return code: 0 (ok)"; then
+        echo "[FAIL] TLS certificate chain verification failed against ${CACERT_PATH}" >&2
+        echo "${TLS_FULL_OUTPUT}" >&2
+        exit 1
+    fi
+    TLS_CERT_INFO="$(
+        echo "${TLS_FULL_OUTPUT}" | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+    )"
+else
+    TLS_CERT_INFO="$(
+        openssl s_client -connect "${TLS_TARGET}" -servername "${PORTAL_DOMAIN}" </dev/null 2>/dev/null \
+            | openssl x509 -noout -subject -issuer -dates -ext subjectAltName
+    )"
+fi
 echo "${TLS_CERT_INFO}"
 if ! echo "${TLS_CERT_INFO}" | grep -q "${PORTAL_DOMAIN}"; then
     echo "[FAIL] Certificate subject/SAN does not mention ${PORTAL_DOMAIN}" >&2
@@ -185,6 +218,7 @@ run_http_check \
 assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
 grep -q "proj-demo-a" /tmp/ctin_verify_body.tmp
 grep -q "site-a-lab-01" /tmp/ctin_verify_body.tmp
+TOKEN_A="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["session_token"])' < /tmp/ctin_verify_body.tmp)"
 echo "[PASS] Multi-tenant context proj-demo-a / site-a-lab-01 verified"
 
 echo "== 7. Verify GET /portal for proj-demo-b (mock-ap-02) =="
@@ -196,6 +230,7 @@ run_http_check \
 assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
 grep -q "proj-demo-b" /tmp/ctin_verify_body.tmp
 grep -q "site-b-lab-02" /tmp/ctin_verify_body.tmp
+TOKEN_B="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["session_token"])' < /tmp/ctin_verify_body.tmp)"
 echo "[PASS] Multi-tenant context proj-demo-b / site-b-lab-02 verified"
 
 echo "== 8. Verify Open Redirect protection (HTTP 403, no Location) =="
@@ -218,13 +253,59 @@ assert_header_contains /tmp/ctin_verify_headers.tmp "X-Frame-Options" "DENY"
 assert_header_contains /tmp/ctin_verify_headers.tmp "Referrer-Policy" "no-referrer"
 assert_header_contains /tmp/ctin_verify_headers.tmp "X-Request-ID" ".+"
 
-echo "== 10. Verify log hygiene (no raw synthetic client MAC in fastapi-portal logs) =="
-PORTAL_LOGS="$(docker compose logs --tail=50 fastapi-portal 2>&1 || true)"
+echo "== 10. Verify Full Decision Flow E2E (Consent 302, Decline 200, Anti-Replay 403) =="
+run_http_check \
+    "POST /portal/decision (consent)" \
+    "https://${PORTAL_DOMAIN}/portal/decision" \
+    "302" \
+    -X POST \
+    --data-urlencode "session_token=${TOKEN_A}" \
+    --data-urlencode "decision=consent"
+assert_header_contains /tmp/ctin_verify_headers.tmp "Location" "https://mock-ap\.local/grant"
+assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
+
+run_http_check \
+    "POST /portal/decision (replay consent blocked)" \
+    "https://${PORTAL_DOMAIN}/portal/decision" \
+    "403" \
+    -X POST \
+    --data-urlencode "session_token=${TOKEN_A}" \
+    --data-urlencode "decision=consent"
+assert_header_absent /tmp/ctin_verify_headers.tmp "Location"
+assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
+
+run_http_check \
+    "POST /portal/decision (decline)" \
+    "https://${PORTAL_DOMAIN}/portal/decision" \
+    "200" \
+    -X POST \
+    --data-urlencode "session_token=${TOKEN_B}" \
+    --data-urlencode "decision=decline" \
+    -H "Accept: application/json"
+assert_header_absent /tmp/ctin_verify_headers.tmp "Location"
+assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
+
+run_http_check \
+    "POST /portal/decision (replay after decline blocked)" \
+    "https://${PORTAL_DOMAIN}/portal/decision" \
+    "403" \
+    -X POST \
+    --data-urlencode "session_token=${TOKEN_B}" \
+    --data-urlencode "decision=consent"
+assert_header_absent /tmp/ctin_verify_headers.tmp "Location"
+assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
+
+echo "== 11. Verify log hygiene (no raw client MAC or session_token in fastapi-portal logs) =="
+PORTAL_LOGS="$(docker compose logs --tail=100 fastapi-portal 2>&1 || true)"
 if echo "${PORTAL_LOGS}" | grep -i -q "${SYNTHETIC_MAC}"; then
     echo "[FAIL] Raw synthetic MAC found in fastapi-portal logs!" >&2
     exit 1
 fi
-echo "[PASS] No raw client MAC exposed in recent fastapi-portal logs"
+if echo "${PORTAL_LOGS}" | grep -F -q "${TOKEN_A}" || echo "${PORTAL_LOGS}" | grep -F -q "${TOKEN_B}"; then
+    echo "[FAIL] Raw session_token found in fastapi-portal logs!" >&2
+    exit 1
+fi
+echo "[PASS] No raw client MAC or session_token exposed in recent fastapi-portal logs"
 
 echo
 echo "ALL PORTAL URL READINESS CHECKS PASSED for https://${PORTAL_DOMAIN}/portal"

@@ -85,9 +85,10 @@ def test_docker_compose_yaml_enforces_network_isolation_and_healthcheck() -> Non
 
 def test_lab_scripts_use_lf_endings_and_safe_checks() -> None:
     gen_path = REPO_ROOT / "scripts" / "gen_lab_tls_cert.sh"
+    gen_ca_path = REPO_ROOT / "scripts" / "gen_lab_local_ca.sh"
     verify_path = REPO_ROOT / "scripts" / "verify_portal_url.sh"
 
-    for script_path in (gen_path, verify_path):
+    for script_path in (gen_path, gen_ca_path, verify_path):
         raw = script_path.read_bytes()
         assert b"\r\n" not in raw, f"{script_path.name} must use LF line endings for Ubuntu"
         text = raw.decode("utf-8")
@@ -114,6 +115,7 @@ def test_runbook_and_scripts_contain_no_secrets_or_real_macs() -> None:
     runbook_path = REPO_ROOT / "docs" / "lab-portal-url-and-ap22-checklist.md"
     files = [
         REPO_ROOT / "scripts" / "gen_lab_tls_cert.sh",
+        REPO_ROOT / "scripts" / "gen_lab_local_ca.sh",
         REPO_ROOT / "scripts" / "verify_portal_url.sh",
         runbook_path,
     ]
@@ -149,3 +151,22 @@ def test_dockerfile_disables_uvicorn_raw_access_log() -> None:
     assert "uvicorn" in dockerfile_text
     assert "app.main:app" in dockerfile_text
     assert "--no-access-log" in dockerfile_text
+
+
+def test_local_ca_script_and_cacert_e2e_readiness() -> None:
+    ca_script = REPO_ROOT / "scripts" / "gen_lab_local_ca.sh"
+    raw_ca = ca_script.read_bytes()
+    assert b"\r\n" not in raw_ca, "gen_lab_local_ca.sh must use LF line endings"
+    ca_text = raw_ca.decode("utf-8")
+    assert ca_text.startswith("#!/usr/bin/env bash\n")
+    assert "set -euo pipefail" in ca_text
+    for token in ("extendedKeyUsage", "serverAuth", "chmod 600", "lab-root-ca.crt", "openssl verify"):
+        assert token in ca_text
+
+    verify_text = (REPO_ROOT / "scripts" / "verify_portal_url.sh").read_text(encoding="utf-8")
+    for token in ("--cacert", "-verify_return_error", "/portal/decision", "decision=consent", "decision=decline"):
+        assert token in verify_text
+
+    gitignore_text = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
+    for pattern in ("nginx/certs/lab-ca/", "*.csr", "*.srl"):
+        assert pattern in gitignore_text

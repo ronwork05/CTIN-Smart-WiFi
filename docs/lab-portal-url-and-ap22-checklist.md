@@ -50,7 +50,7 @@ Mở `.env` và cập nhật tối thiểu các trường sau:
 
 > **Lưu ý Fail-Closed khi khởi động:** Trong [app/config.py](../app/config.py), khi `APP_ENV` khác `development`/`dev`/`local`, FastAPI **từ chối khởi động** nếu `MAC_HASH_SECRET` còn trống, dùng giá trị mặc định, hoặc bắt đầu bằng `CHANGE_ME_`.
 
-### Bước 2.3 — Chuẩn bị chứng chỉ TLS trong `nginx/certs/` (chọn 1 trong 2 nhánh)
+### Bước 2.3 — Chuẩn bị chứng chỉ TLS trong `nginx/certs/` (chọn 1 trong 3 nhánh)
 
 - **Nhánh 1 — Chỉ smoke-test nội bộ trên `ubuntu-docker-lab` (self-signed có SAN):**
   ```bash
@@ -58,8 +58,14 @@ Mở `.env` và cập nhật tối thiểu các trường sau:
   ```
   > **Cảnh báo:** Chứng chỉ self-signed **KHÔNG** đạt chuẩn cho **Captive Network Assistant (CNA)** trên `iOS` / `Android` / `Windows`. Chỉ dùng để test `curl` / Docker Compose nội bộ trên VM.
 
-- **Nhánh 2 — Kiểm thử CNA thật trên `iOS` / `Android` / `Windows` qua AP22:**
-  - Đặt fullchain chứng chỉ do **CA tin cậy** cấp (Internal CA CTIN đã cài root cert lên 3 thiết bị test lab, hoặc Public CA như Let's Encrypt DNS-01 — hiện `TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)`) có **SAN khớp chính xác `<portal-domain>`** vào:
+- **Nhánh 1b — Local Lab Root CA (không cần public domain — test TLS tin cậy cục bộ & tùy chọn cài Root CA cho thiết bị test lab):**
+  ```bash
+  ./scripts/gen_lab_local_ca.sh portal.lab.local --force
+  ```
+  > Sinh `nginx/certs/lab-ca/lab-root-ca.crt` và fullchain `nginx/certs/portal.crt` chuẩn `serverAuth` + SAN. Khi cần test CNA trên máy lab mà chưa có public domain, **chỉ cài `nginx/certs/lab-ca/lab-root-ca.crt`** lên thiết bị test (tuyệt đối **không** chia sẻ `.key` và **không** commit `nginx/certs/`).
+
+- **Nhánh 2 — Kiểm thử CNA thật trên `iOS` / `Android` / `Windows` qua AP22 (Public CA):**
+  - Đặt fullchain chứng chỉ do **CA tin cậy** cấp (Public CA như Let's Encrypt DNS-01, hoặc Internal CA CTIN đã cài root cert lên 3 thiết bị test lab — hiện `TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)`) có **SAN khớp chính xác `<portal-domain>`** vào:
     - `nginx/certs/portal.crt` (`chmod 644`)
     - `nginx/certs/portal.key` (`chmod 600`)
 
@@ -74,6 +80,9 @@ docker compose ps
 
 # 3a. Nếu đang dùng Nhánh 1 (self-signed smoke-test):
 ./scripts/verify_portal_url.sh --domain <portal-domain> --ip <lab-ip> --insecure
+
+# 3a-bis. Nếu đang dùng Nhánh 1b (Local Lab Root CA — test đầy đủ TLS chain + luồng Decision E2E):
+./scripts/verify_portal_url.sh --domain portal.lab.local --ip 127.0.0.1 --cacert nginx/certs/lab-ca/lab-root-ca.crt
 
 # 3b. Nếu đang dùng Nhánh 2 (chứng chỉ CA tin cậy thật):
 ./scripts/verify_portal_url.sh --domain <portal-domain>
