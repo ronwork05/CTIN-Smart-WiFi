@@ -12,28 +12,42 @@ Tài liệu này hướng dẫn từng bước thao tác thực tế khi nhận 
 ## Phần 1 — Hạ tầng mạng VirtualBox (`ubuntu-docker-lab`), UFW & Chứng chỉ TLS cho thiết bị test
 
 ### 1.1. Cấu hình mạng VirtualBox cho `ubuntu-docker-lab`
-Chọn 1 trong 2 phương án tùy quy định switch/port của lab CTIN:
-
-- **Phương án A (Khuyến nghị): Thêm Adapter 2 `Bridged Adapter` trên VirtualBox**
-  1. Tắt VM (`docker compose down` -> `sudo poweroff`), mở *VirtualBox Settings -> Network -> Adapter 2*: bật **Enable Network Adapter**, chọn `Attached to: Bridged Adapter` gắn vào card mạng đang nối mạng lab CTIN (giữ nguyên Adapter 1 `NAT` để giữ SSH `2222` từ máy Windows nếu cần).
-  2. Khởi động lại VM, đặt IP tĩnh `<lab-ip>` (theo dải & gateway Anh Nam cấp) qua `netplan` trên giao diện mạng của Adapter 2.
+- **Phương án chính (PO đã chốt `15/12/2026`): VirtualBox Adapter 2 `Bridged Adapter` (IP tĩnh dải quản trị/lab, tách hẳn Guest VLAN)**
+  1. Tắt VM (`docker compose down` -> `sudo poweroff`), mở *VirtualBox Settings -> Network -> Adapter 2*: bật **Enable Network Adapter**, chọn `Attached to: Bridged Adapter` gắn vào card mạng đang nối mạng lab CTIN (giữ nguyên Adapter 1 `NAT` để giữ SSH `2222` từ máy Windows).
+  2. Khởi động lại VM, cấu hình IP tĩnh `<lab-ip>/<prefix>` (cùng dải mạng quản trị/lab với uplink AP22, tách hẳn Guest VLAN) qua `netplan` mẫu (thay đúng `<bridged-nic>`, `<lab-ip>/<prefix>`, `<gateway-ip>`, `<dns-ip>` được cấp):
+     ```yaml
+     # /etc/netplan/60-lab-bridged.yaml (sudo chmod 600 && sudo netplan apply)
+     network:
+       version: 2
+       ethernets:
+         <bridged-nic>:
+           addresses: [<lab-ip>/<prefix>]
+           routes:
+             - to: default
+               via: <gateway-ip>
+           nameservers:
+             addresses: [<dns-ip>]
+     ```
   3. Bật và cấu hình tường lửa `ufw` trên `ubuntu-docker-lab` theo nguyên tắc tối thiểu:
      ```bash
-     # Chỉ mở HTTPS 443 cho Portal URL (giữ SSH trên interface quản trị/NAT, chặn từ Guest VLAN)
+     # Chỉ mở HTTPS 443 cho Portal URL (giữ SSH trên Adapter 1 NAT, chặn từ Guest VLAN)
      sudo ufw allow in on <bridged-nic> proto tcp to <lab-ip> port 443
      sudo ufw deny in from <guest-vlan-cidr> to any port 22
      sudo ufw deny in from <guest-vlan-cidr> to any port 5432
 
-     # Chặn mặc định RADIUS UDP 1812/1813 từ Guest VLAN; chỉ mở từ IP AP22 khi test Nhánh A
+     # Chặn mặc định RADIUS UDP 1812/1813 từ Guest VLAN; chỉ mở giữa AP22 <-> Lab VM
      sudo ufw deny in from <guest-vlan-cidr> to any port 1812 proto udp
      sudo ufw deny in from <guest-vlan-cidr> to any port 1813 proto udp
-     # (Khi PO duyệt test Nhánh A RADIUS, mới mở thêm theo đúng IP quản trị AP22):
-     # sudo ufw allow from <ap22-mgmt-ip> to <lab-ip> port 1812,1813 proto udp
+     sudo ufw allow from <ap22-mgmt-ip> to <lab-ip> port 1812,1813 proto udp
+     ```
+  4. **Pre-flight check mạng & DNS trước khi cấu hình Cloud Portal:**
+     ```bash
+     ip -4 addr show <bridged-nic>
+     dig +short <portal-domain> @<dns-ip>
+     curl --cacert nginx/certs/lab-ca/lab-root-ca.crt https://<portal-domain>/healthz
      ```
 
-- **Phương án B (Dự phòng khi switch lab khóa port-security/không cấp thêm MAC cho Bridged):**
-  - Giữ VirtualBox ở chế độ `NAT`, thêm Port Forwarding trên VirtualBox (`Host IP: <windows-lab-ip>`, `Host Port: 443` -> `Guest Port: 443`) và mở **chỉ cổng `TCP 443`** trên Windows Defender Firewall cho dải nguồn cho phép.
-  - *Lưu ý:* Nếu test Nhánh A (`RADIUS UDP 1812/1813`), cần forward thêm UDP `1812/1813` chỉ từ `<ap22-mgmt-ip>` và bảo đảm Guest VLAN bị chặn hoàn toàn tới hai cổng này.
+- *(Dự phòng nếu switch lab khóa port-security/không cấp thêm MAC cho Bridged: giữ VirtualBox `NAT` + Port Forwarding `TCP 443 -> 443` và `UDP 1812/1813` chỉ từ `<ap22-mgmt-ip>` qua Windows Host Firewall).*
 
 ### 1.2. Chuẩn bị đồng hồ UTC & chứng chỉ TLS tin cậy trên 3 thiết bị test (`iOS` / `Android` / `Windows`)
 1. **Kiểm tra đồng hồ UTC trên `ubuntu-docker-lab` trước mọi phiên test:**
@@ -41,15 +55,15 @@ Chọn 1 trong 2 phương án tùy quy định switch/port của lab CTIN:
    timedatectl status
    # Bắt buộc đạt: Time zone: Etc/UTC, NTP service: active, System clock synchronized: yes
    ```
-2. **Chuẩn bị chứng chỉ TLS trong `nginx/certs/`:**
-   - **Nếu đã có Public test domain + Let's Encrypt DNS-01:** Đặt fullchain & private key khớp `<portal-domain>` vào `nginx/certs/portal.crt` (`chmod 644`) và `nginx/certs/portal.key` (`chmod 600`). Không cần cài Root CA lên thiết bị test.
-   - **Nếu test tạm bằng Local Lab Root CA (chưa có Public domain):**
+2. **Chuẩn bị chứng chỉ TLS theo phương án PO chốt (`15/12/2026` — DNS nội bộ lab + Local Lab Root CA, không cần public domain):**
+   - **Luồng chính:** Anh Nam / lab DNS tạo 1 bản ghi `A` nội bộ (`<portal-domain>`, ví dụ `portal.lab.local`) -> `<lab-ip>`, kết hợp sinh cert fullchain trên `ubuntu-docker-lab`:
      1. Chạy `./scripts/gen_lab_local_ca.sh <portal-domain> --ip <lab-ip> --force` trên `ubuntu-docker-lab`.
      2. Chạy kiểm chứng trước: `./scripts/verify_portal_url.sh --domain <portal-domain> --ip 127.0.0.1 --cacert nginx/certs/lab-ca/lab-root-ca.crt`.
      3. **Chỉ phân phối file công khai `nginx/certs/lab-ca/lab-root-ca.crt`** (tuyệt đối **không** copy `lab-root-ca.key` hay `portal.key`) để cài đặt tin cậy lên 3 máy test:
         - **iOS:** Gửi/tải `lab-root-ca.crt` -> *Settings -> Profile Downloaded -> Install* -> vào *Settings -> General -> About -> Certificate Trust Settings* -> bật **Enable Full Trust for Root Certificates**.
         - **Android:** *Settings -> Security & privacy -> Encryption & credentials -> Install a certificate -> CA certificate* -> chọn `lab-root-ca.crt`.
         - **Windows:** Mở `lab-root-ca.crt` -> *Install Certificate -> Local Machine -> Trusted Root Certification Authorities*.
+   - *(Nâng cấp tùy chọn sau này nếu có public test domain + Let's Encrypt DNS-01: thay `nginx/certs/portal.crt` & `portal.key` bằng fullchain Let's Encrypt, khi đó không cần cài Root CA lên thiết bị test).*
 
 ---
 
@@ -61,9 +75,9 @@ Chọn 1 trong 2 phương án tùy quy định switch/port của lab CTIN:
   Trước khi bấm lưu bất kỳ thay đổi nào, chụp ảnh màn hình / xuất ghi chú toàn bộ cấu hình hiện trạng trên Cloud Portal (Management Mode, các SSID đang phát, cấu hình VLAN, ACL/Allowed Domains hiện có). Lưu vào thư mục nội bộ ngoài Git và che toàn bộ secret/MAC thật theo quy tắc redaction.
 - [ ] **Bước 1 — Xác nhận Chế độ quản lý (`Management Mode`):**
   Kiểm tra AP22 `CNTGKPP0G4` đang vận hành ở **`Private Network Mode`** (sau uplink `CTIN-HCM-CORE.ctin.vn`); ghi nhận lại vào Phiếu Phần 4.
-- [ ] **Bước 2 — Tạo 2 Guest SSID song song trên chung 1 Guest VLAN (`<guest-vlan-id>`):**
-  - Tạo Guest SSID 1: **`CTIN-Lab-DemoA`** (dành cho `proj-demo-a` / `site-a-lab-01`), gán VLAN **`<guest-vlan-id>`**.
-  - Tạo Guest SSID 2: **`CTIN-Lab-DemoB`** (dành cho `proj-demo-b` / `site-b-lab-02`), gán VLAN **`<guest-vlan-id>`**.
+- [ ] **Bước 2 — Tạo 2 Guest SSID song song trên chung 1 Tagged Guest VLAN (`<guest-vlan-id>`):**
+  - Tạo Guest SSID 1: **`CTIN-Lab-DemoA`** (dành cho `proj-demo-a` / `site-a-lab-01`), gán Tagged VLAN **`<guest-vlan-id>`** (trên switch uplink tới AP22, DHCP/DNS lab cấp).
+  - Tạo Guest SSID 2: **`CTIN-Lab-DemoB`** (dành cho `proj-demo-b` / `site-b-lab-02`), gán Tagged VLAN **`<guest-vlan-id>`**.
   - Bảo đảm máy khách nối vào 2 SSID nhận đúng IP/DHCP và DNS từ Guest VLAN, có thể phân giải `<portal-domain>` -> `<lab-ip>`.
 - [ ] **Bước 3 — Bật cô lập mạng, Walled Garden (`Allowed Domains`) & Tắt Fail-Open:**
   - Bật tính năng cô lập Guest Network trên Cloud Portal: chặn toàn bộ mạng nội bộ CTIN, chỉ cho phép truy cập `<lab-ip>` cổng `TCP 443` (kết hợp ACL tầng switch/firewall từ Anh Nam — `TC-C06`).
