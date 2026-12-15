@@ -113,11 +113,13 @@ def test_lab_scripts_use_lf_endings_and_safe_checks() -> None:
 
 def test_runbook_and_scripts_contain_no_secrets_or_real_macs() -> None:
     runbook_path = REPO_ROOT / "docs" / "lab-portal-url-and-ap22-checklist.md"
+    t07_t08_runbook_path = REPO_ROOT / "docs" / "ap22-t07-t08-execution-runbook.md"
     files = [
         REPO_ROOT / "scripts" / "gen_lab_tls_cert.sh",
         REPO_ROOT / "scripts" / "gen_lab_local_ca.sh",
         REPO_ROOT / "scripts" / "verify_portal_url.sh",
         runbook_path,
+        t07_t08_runbook_path,
     ]
 
     mac_pattern = re.compile(r"\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b")
@@ -170,3 +172,25 @@ def test_local_ca_script_and_cacert_e2e_readiness() -> None:
     gitignore_text = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
     for pattern in ("nginx/certs/lab-ca/", "*.csr", "*.srl"):
         assert pattern in gitignore_text
+
+
+def test_t07_t08_runbook_completeness_and_hygiene() -> None:
+    runbook = (REPO_ROOT / "docs" / "ap22-t07-t08-execution-runbook.md").read_text(
+        encoding="utf-8"
+    )
+    for required in (
+        "CNTGKPP0G4",
+        "3.4.2.0",
+        "Private Network Mode",
+        "CTIN-Lab-DemoA",
+        "CTIN-Lab-DemoB",
+        "https://<portal-domain>/portal/hpe_instant_on",
+        "Allowed Domains",
+        "Fail-Closed",
+        "Rollback",
+        "DevTools",
+        "T09",
+        "Bridged Adapter",
+        "lab-root-ca.crt",
+    ):
+        assert required in runbook

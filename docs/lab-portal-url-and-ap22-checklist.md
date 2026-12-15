@@ -2,6 +2,8 @@
 
 Tài liệu này hướng dẫn dựng và kiểm chứng **`Portal URL`** (`https://<portal-domain>/portal`) trên máy chủ **`ubuntu-docker-lab`** sau mốc **Review #1 (`v0.1.0-poc`)**, đồng thời cung cấp **Phiếu đối chiếu kỹ thuật** để **Chủ dự án / Reviewer tổng (PO)** tự duyệt/xử lý các phần chuẩn và **chỉ tham vấn Anh Nam (Hỗ trợ & Cố vấn Network)** cho các thông số đặc thù hạ tầng mạng, DNS/TLS, Walled Garden và External Captive Portal trên **HPE Networking Instant On AP22** không thể tự quyết.
 
+> **Runbook thực thi T07–T08:** Sau khi có thông số IP/VLAN/DNS lab từ Anh Nam, xem hướng dẫn thao tác từng bước trên VirtualBox, HPE Instant On Cloud Portal, cài Local CA lên thiết bị test và Phiếu ghi kết quả đo `T08` tại [ap22-t07-t08-execution-runbook.md](./ap22-t07-t08-execution-runbook.md).
+
 > **Nguyên tắc an toàn & chống suy diễn:**
 > - **Không bịa** địa chỉ IP, FQDN nội bộ CTIN, chứng chỉ, secret hoặc tên query parameter của AP22. Mọi thông số hạ tầng lab chưa xác minh giữ nguyên trạng thái **`TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)`** và dùng placeholder `https://<portal-domain>/portal`.
 > - Giữ nguyên **Fail-Closed**, kiểm tra chống **Open Redirect** (`https` + `allowed_grant_hosts`), và **không rẽ nhánh `if vendor == ...`** trong FastAPI.
