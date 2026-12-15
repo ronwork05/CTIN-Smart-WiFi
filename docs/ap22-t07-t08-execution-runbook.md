@@ -88,7 +88,8 @@ Tài liệu này hướng dẫn từng bước thao tác thực tế khi nhận 
   - Điền **`Portal URL`**: `https://<portal-domain>/portal/hpe_instant_on`
     *(Ghi chú: Trong bước đo `T08`, endpoint `/portal/hpe_instant_on` cố ý trả **Fail-Closed `503`** `hpe_instant_on_unverified` — đủ để ghi nhận chính xác URL redirect & query params từ AP22 mà vẫn giữ chặn Internet an toàn).*
 - [ ] **Bước 5 — (Nếu kiểm chứng Nhánh A RADIUS) Ghi chú hồ sơ RADIUS:**
-  - Chỉ nhập thông số RADIUS server (`<lab-ip>`, Auth `UDP 1812`, Accounting `UDP 1813`, `Session-Timeout` `15 phút`, shared secret khớp `.env`) khi hạ tầng xác nhận mở được `UDP 1812/1813` giữa AP22 ↔ `ubuntu-docker-lab` và đã cô lập khỏi `<guest-vlan-cidr>`.
+  - Chỉ nhập thông số RADIUS server (`<lab-ip>`, Auth `UDP 1812`, Accounting `UDP 1813`, `Session-Timeout` `15 phút`, shared secret sinh mới bằng `openssl rand -hex 24` khớp 100% `.env`) khi hạ tầng xác nhận mở được `UDP 1812/1813` giữa AP22 ↔ `ubuntu-docker-lab` và đã cô lập khỏi `<guest-vlan-cidr>`.
+  - Trên `.env` đặt `RADIUS_BIND_IP=<lab-ip>` và `RADIUS_CLIENT_CIDR=<ap22-mgmt-ip>/32` (ít quyền nhất, kết hợp IP tĩnh/DHCP Reservation cho AP22); giữ **`Require RADIUS Message-Authenticator = ON`** trên Cloud Portal (đồng bộ với `require_message_authenticator = yes` cho `client ap22_lab` trong `freeradius/raddb/clients.conf.tmpl`).
 
 ---
 

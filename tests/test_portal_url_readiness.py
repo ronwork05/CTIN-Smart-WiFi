@@ -248,6 +248,15 @@ def test_freeradius_branch_a_configs_sql_and_hygiene() -> None:
     pg_section = compose.split("  postgres:", 1)[1].split("  freeradius:", 1)[0]
     assert "ports:" not in pg_section
 
+    clients_text = (
+        REPO_ROOT / "freeradius" / "raddb" / "clients.conf.tmpl"
+    ).read_text(encoding="utf-8")
+    assert "__RADIUS_SHARED_SECRET__" in clients_text
+    assert "__RADIUS_CLIENT_CIDR__" in clients_text
+    localhost_block, ap22_block = clients_text.split("client ap22_lab", 1)
+    assert "require_message_authenticator = no" in localhost_block
+    assert "require_message_authenticator = yes" in ap22_block
+
 
 def test_branch_a_radius_verify_script_lf_and_checks() -> None:
     script_path = REPO_ROOT / "scripts" / "verify_branch_a_radius.sh"
