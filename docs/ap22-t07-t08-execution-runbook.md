@@ -4,7 +4,7 @@ Tài liệu này hướng dẫn từng bước thao tác thực tế khi nhận 
 
 > **Nguyên tắc an toàn & chống suy diễn:**
 > - **Không bịa** bất kỳ IP nội bộ, VLAN ID, FQDN, query parameter, API key hay RADIUS secret nào. Mọi giá trị chưa xác minh giữ nguyên placeholder (`<portal-domain>`, `<lab-ip>`, `<guest-vlan-id>`, `<guest-vlan-cidr>`, `<ap22-mgmt-ip>`) hoặc `TBD / Pending Lab`.
-> - Trong suốt quá trình đo `T07–T08` trên `main` (`620bee8`), `HpeInstantOnAdapter` giữ nguyên **Fail-Closed stub `503`** (`hpe_instant_on_unverified`), bảo đảm AP22 không cấp quyền nhầm trong lúc đo redirect. Sau khi đã bắt xong `T08` và PO duyệt Nhánh A tại `T09`, triển khai chạy trên nhánh `feat/ap22-branch-a-adapter-and-radius` với `docker compose --profile radius up -d --build` (nếu dùng lại volume `postgres_data` cũ, chạy `docker compose down -v` trước `up` hoặc nạp thủ công `003_radius_accounting.sql` và `004_seed_ap22_lab.sql`).
+> - Trong suốt quá trình đo `T07–T08` trên `main` (`620bee8`), `HpeInstantOnAdapter` giữ nguyên **Fail-Closed stub `503`** (`hpe_instant_on_unverified`), bảo đảm AP22 không cấp quyền nhầm trong lúc đo redirect. Sau khi đã bắt xong `T08` và PO duyệt Nhánh A tại `T09`, triển khai chạy trên nhánh `feat/ap22-branch-a-adapter-and-radius` với `docker compose --profile radius up -d --build` (nếu dùng lại volume `postgres_data` cũ, chạy `docker compose down -v` trước `up` hoặc nạp thủ công `003_radius_accounting.sql` và `004_seed_ap22_lab.sql`) và kiểm chứng tự động bằng `./scripts/verify_branch_a_radius.sh --domain <portal-domain> --ip 127.0.0.1 --cacert nginx/certs/lab-ca/lab-root-ca.crt`.
 > - Tuyệt đối **không commit** `.env`, `nginx/certs/*.crt|*.key`, bản chụp chứa thông tin đăng nhập, PII hoặc địa chỉ MAC thật thô lên Git.
 
 ---

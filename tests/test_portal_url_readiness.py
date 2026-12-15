@@ -118,6 +118,7 @@ def test_runbook_and_scripts_contain_no_secrets_or_real_macs() -> None:
         REPO_ROOT / "scripts" / "gen_lab_tls_cert.sh",
         REPO_ROOT / "scripts" / "gen_lab_local_ca.sh",
         REPO_ROOT / "scripts" / "verify_portal_url.sh",
+        REPO_ROOT / "scripts" / "verify_branch_a_radius.sh",
         runbook_path,
         t07_t08_runbook_path,
     ]
@@ -246,3 +247,30 @@ def test_freeradius_branch_a_configs_sql_and_hygiene() -> None:
     assert "004_seed_ap22_lab.sql" in compose
     pg_section = compose.split("  postgres:", 1)[1].split("  freeradius:", 1)[0]
     assert "ports:" not in pg_section
+
+
+def test_branch_a_radius_verify_script_lf_and_checks() -> None:
+    script_path = REPO_ROOT / "scripts" / "verify_branch_a_radius.sh"
+    raw = script_path.read_bytes()
+    assert b"\r\n" not in raw, "verify_branch_a_radius.sh must use LF line endings for Ubuntu"
+    text = raw.decode("utf-8")
+    assert text.startswith("#!/usr/bin/env bash\n")
+    assert "set -euo pipefail" in text
+    assert "--secret" not in text
+
+    for expected in (
+        "docker compose --profile radius",
+        "radiusd -C",
+        "radtest",
+        "radclient",
+        "Access-Accept",
+        "Access-Reject",
+        "Session-Timeout",
+        "radacct",
+        "radpostauth",
+        "[REDACTED]",
+        "CTIN-Lab-DemoA",
+        "CTIN-Lab-DemoB",
+        "captive-2022.aio.cloudauth.net",
+    ):
+        assert expected in text

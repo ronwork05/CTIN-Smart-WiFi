@@ -73,7 +73,7 @@ Cấu trúc thư mục chính của repository:
 - `tests/` — Bộ kiểm thử tự động `pytest` (state machine nguyên tử, Open Redirect/Fail-Closed, AST zero vendor branching, readiness Nginx/Compose/scripts, `mock`/`hpe_instant_on` & đối chiếu log/redaction)
 - `nginx/` — Cấu hình Nginx TLS reverse proxy (`HTTPS 443`)
 - `freeradius/` *(trên nhánh `feat/ap22-branch-a-adapter-and-radius`)* — Image, entrypoint fail-closed và template SQL FreeRADIUS (`UDP 1812/1813`)
-- `docs/` & `scripts/` — Runbook & Phiếu đối chiếu lab AP22 ([lab-portal-url-and-ap22-checklist.md](./docs/lab-portal-url-and-ap22-checklist.md), [ap22-t07-t08-execution-runbook.md](./docs/ap22-t07-t08-execution-runbook.md)), script tạo cert smoke-test SAN ([gen_lab_tls_cert.sh](./scripts/gen_lab_tls_cert.sh)), Local Lab Root CA ([gen_lab_local_ca.sh](./scripts/gen_lab_local_ca.sh)), kiểm tra `Portal URL` ([verify_portal_url.sh](./scripts/verify_portal_url.sh)) và đối chiếu log/redaction ([reconcile_and_redact_logs.py](./scripts/reconcile_and_redact_logs.py))
+- `docs/` & `scripts/` — Runbook & Phiếu đối chiếu lab AP22 ([lab-portal-url-and-ap22-checklist.md](./docs/lab-portal-url-and-ap22-checklist.md), [ap22-t07-t08-execution-runbook.md](./docs/ap22-t07-t08-execution-runbook.md)), script tạo cert smoke-test SAN ([gen_lab_tls_cert.sh](./scripts/gen_lab_tls_cert.sh)), Local Lab Root CA ([gen_lab_local_ca.sh](./scripts/gen_lab_local_ca.sh)), kiểm tra `Portal URL` ([verify_portal_url.sh](./scripts/verify_portal_url.sh)), kiểm chứng Branch A + FreeRADIUS ([verify_branch_a_radius.sh](./scripts/verify_branch_a_radius.sh)) và đối chiếu log/redaction ([reconcile_and_redact_logs.py](./scripts/reconcile_and_redact_logs.py))
 - `docker-compose.yml` — Khởi chạy `nginx`, `fastapi-portal`, `postgres` (`internal_db_net`) và profile tùy chọn `--profile radius`
 
 Các lệnh kiểm chứng tiêu chuẩn trên Ubuntu Lab VM (`ubuntu-docker-lab`):
@@ -90,6 +90,7 @@ docker compose up -d --build
 ./scripts/verify_portal_url.sh --domain portal.lab.local --ip 127.0.0.1 --cacert nginx/certs/lab-ca/lab-root-ca.crt
 # Khi bật thêm FreeRADIUS Nhánh A (UDP 1812/1813):
 # docker compose --profile radius up -d --build
+# ./scripts/verify_branch_a_radius.sh --domain portal.lab.local --ip 127.0.0.1 --cacert nginx/certs/lab-ca/lab-root-ca.crt
 docker compose down
 ```
 
