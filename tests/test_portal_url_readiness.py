@@ -254,7 +254,7 @@ def test_freeradius_branch_a_configs_sql_and_hygiene() -> None:
     assert "__RADIUS_SHARED_SECRET__" in clients_text
     assert "__RADIUS_CLIENT_CIDR__" in clients_text
     localhost_block, ap22_block = clients_text.split("client ap22_lab", 1)
-    assert "require_message_authenticator = no" in localhost_block
+    assert "require_message_authenticator = yes" in localhost_block
     assert "require_message_authenticator = yes" in ap22_block
 
 
@@ -272,6 +272,8 @@ def test_branch_a_radius_verify_script_lf_and_checks() -> None:
         "radiusd -C",
         "radtest",
         "radclient",
+        "Received Access-Accept",
+        "Received Access-Reject",
         "Access-Accept",
         "Access-Reject",
         "Session-Timeout",

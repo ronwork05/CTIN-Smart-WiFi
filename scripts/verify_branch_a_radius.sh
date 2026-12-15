@@ -230,16 +230,16 @@ TOKEN_A="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["session_toke
 RADIUS_USER_A="ctin-${TOKEN_A:0:16}"
 
 PRE_CONSENT_RAD="$(run_radtest "${RADIUS_USER_A}" "${TOKEN_A}")"
-if echo "${PRE_CONSENT_RAD}" | grep -q "Access-Accept"; then
+if echo "${PRE_CONSENT_RAD}" | grep -q "Received Access-Accept"; then
     echo "[FAIL] Unconsented INIT session received Access-Accept (Fail-Closed violation)!" >&2
     exit 1
 fi
-if ! echo "${PRE_CONSENT_RAD}" | grep -q "Access-Reject"; then
+if ! echo "${PRE_CONSENT_RAD}" | grep -q "Received Access-Reject"; then
     echo "[FAIL] Expected Access-Reject for unconsented INIT session, got unexpected output." >&2
     echo "${PRE_CONSENT_RAD}" >&2
     exit 1
 fi
-echo "[PASS] Pre-consent INIT session rejected by FreeRADIUS (Access-Reject)"
+echo "[PASS] Pre-consent INIT session rejected by FreeRADIUS (Received Access-Reject)"
 
 run_http_check \
     "POST /portal/decision (CTIN-Lab-DemoA consent -> HTML_FORM_POST)" \
@@ -255,7 +255,7 @@ grep -q 'name="cmd" value="authenticate"' /tmp/ctin_radius_verify_body.tmp
 
 echo "== 5. Verify Post-Consent RADIUS Access-Accept + Session-Timeout & Bad-Password Reject =="
 POST_CONSENT_RAD="$(run_radtest "${RADIUS_USER_A}" "${TOKEN_A}")"
-if ! echo "${POST_CONSENT_RAD}" | grep -q "Access-Accept"; then
+if ! echo "${POST_CONSENT_RAD}" | grep -q "Received Access-Accept"; then
     echo "[FAIL] Consented GRANT_INITIATED session did not receive Access-Accept!" >&2
     echo "${POST_CONSENT_RAD}" >&2
     exit 1
@@ -268,11 +268,11 @@ fi
 echo "[PASS] Post-consent RADIUS Access-Accept with Session-Timeout verified"
 
 BAD_PASS_RAD="$(run_radtest "${RADIUS_USER_A}" "wrong-password-fail-closed")"
-if echo "${BAD_PASS_RAD}" | grep -q "Access-Accept" || ! echo "${BAD_PASS_RAD}" | grep -q "Access-Reject"; then
+if echo "${BAD_PASS_RAD}" | grep -q "Received Access-Accept" || ! echo "${BAD_PASS_RAD}" | grep -q "Received Access-Reject"; then
     echo "[FAIL] Bad password did not produce Access-Reject!" >&2
     exit 1
 fi
-echo "[PASS] Wrong password rejected by FreeRADIUS (Access-Reject)"
+echo "[PASS] Wrong password rejected by FreeRADIUS (Received Access-Reject)"
 
 echo "== 6. Verify Declined Session (CTIN-Lab-DemoB) Fail-Closed RADIUS Reject =="
 run_http_check \
@@ -297,11 +297,11 @@ run_http_check \
 assert_header_absent /tmp/ctin_radius_verify_headers.tmp "Location"
 
 DECLINE_RAD="$(run_radtest "${RADIUS_USER_B}" "${TOKEN_B}")"
-if echo "${DECLINE_RAD}" | grep -q "Access-Accept" || ! echo "${DECLINE_RAD}" | grep -q "Access-Reject"; then
+if echo "${DECLINE_RAD}" | grep -q "Received Access-Accept" || ! echo "${DECLINE_RAD}" | grep -q "Received Access-Reject"; then
     echo "[FAIL] Declined session did not produce Access-Reject!" >&2
     exit 1
 fi
-echo "[PASS] Declined session rejected by FreeRADIUS (Access-Reject)"
+echo "[PASS] Declined session rejected by FreeRADIUS (Received Access-Reject)"
 
 echo "== 7. Verify RADIUS Accounting Start / Interim-Update / Stop (UDP 1813) & DB Audit =="
 ACCT_SESSION_ID="ctin-smoke-$(date -u +%Y%m%d%H%M%S)"
