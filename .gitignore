@@ -9,6 +9,10 @@
 *.crt
 *.p12
 *.pfx
+*.csr
+*.srl
+*.der
+nginx/certs/lab-ca/
 nginx/certs/*.pem
 nginx/certs/*.key
 nginx/certs/*.crt
