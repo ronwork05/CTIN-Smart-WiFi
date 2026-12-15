@@ -142,3 +142,10 @@ def test_runbook_completeness_for_lab_and_ap22() -> None:
         "Fail-Closed",
     ):
         assert required in runbook
+
+
+def test_dockerfile_disables_uvicorn_raw_access_log() -> None:
+    dockerfile_text = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "uvicorn" in dockerfile_text
+    assert "app.main:app" in dockerfile_text
+    assert "--no-access-log" in dockerfile_text
