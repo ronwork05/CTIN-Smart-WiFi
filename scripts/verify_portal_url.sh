@@ -241,10 +241,10 @@ run_http_check \
 assert_header_absent /tmp/ctin_verify_headers.tmp "Location"
 assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
 
-echo "== 9. Verify Fail-Closed /portal/hpe_instant_on (HTTP 503, no Location, full security headers) =="
+echo "== 9. Verify Fail-Closed /portal/unregistered_vendor (HTTP 503) & AP22 Branch A /portal/hpe_instant_on =="
 run_http_check \
-    "Fail-Closed hpe_instant_on" \
-    "https://${PORTAL_DOMAIN}/portal/hpe_instant_on" \
+    "Fail-Closed unregistered vendor" \
+    "https://${PORTAL_DOMAIN}/portal/unregistered_vendor" \
     "503"
 assert_header_absent /tmp/ctin_verify_headers.tmp "Location"
 assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
@@ -252,6 +252,51 @@ assert_header_contains /tmp/ctin_verify_headers.tmp "X-Content-Type-Options" "no
 assert_header_contains /tmp/ctin_verify_headers.tmp "X-Frame-Options" "DENY"
 assert_header_contains /tmp/ctin_verify_headers.tmp "Referrer-Policy" "no-referrer"
 assert_header_contains /tmp/ctin_verify_headers.tmp "X-Request-ID" ".+"
+
+run_http_check \
+    "Fail-Closed hpe_instant_on missing params" \
+    "https://${PORTAL_DOMAIN}/portal/hpe_instant_on" \
+    "400"
+assert_header_absent /tmp/ctin_verify_headers.tmp "Location"
+assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
+
+run_http_check \
+    "Fail-Closed hpe_instant_on Open Redirect" \
+    "https://${PORTAL_DOMAIN}/portal/hpe_instant_on?cmd=login&network=Guest-Lab&site=CTIN-SmartWiFi-Lab&post=evil.example" \
+    "403"
+assert_header_absent /tmp/ctin_verify_headers.tmp "Location"
+assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
+
+run_http_check \
+    "GET /portal/hpe_instant_on (CTIN-Lab-DemoA -> proj-demo-a)" \
+    "https://${PORTAL_DOMAIN}/portal/hpe_instant_on?cmd=login&network=CTIN-Lab-DemoA&site=CTIN-SmartWiFi-Lab&post=captive-2022.aio.cloudauth.net&mac=${SYNTHETIC_MAC}&url=http%3A%2F%2Fneverssl.com%2F" \
+    "200" \
+    -H "Accept: application/json"
+assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
+grep -q "proj-demo-a" /tmp/ctin_verify_body.tmp
+grep -q "site-a-ap22-lab" /tmp/ctin_verify_body.tmp
+TOKEN_HPE_A="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["session_token"])' < /tmp/ctin_verify_body.tmp)"
+
+run_http_check \
+    "GET /portal/hpe_instant_on (CTIN-Lab-DemoB -> proj-demo-b)" \
+    "https://${PORTAL_DOMAIN}/portal/hpe_instant_on?cmd=login&network=CTIN-Lab-DemoB&site=CTIN-SmartWiFi-Lab&post=captive-2022.aio.cloudauth.net" \
+    "200" \
+    -H "Accept: application/json"
+assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
+grep -q "proj-demo-b" /tmp/ctin_verify_body.tmp
+grep -q "site-b-ap22-lab" /tmp/ctin_verify_body.tmp
+
+run_http_check \
+    "POST /portal/decision (AP22 Branch A consent -> HTML_FORM_POST)" \
+    "https://${PORTAL_DOMAIN}/portal/decision" \
+    "200" \
+    -X POST \
+    --data-urlencode "session_token=${TOKEN_HPE_A}" \
+    --data-urlencode "decision=consent"
+assert_header_absent /tmp/ctin_verify_headers.tmp "Location"
+assert_header_contains /tmp/ctin_verify_headers.tmp "Cache-Control" "no-store"
+grep -q "https://captive-2022.aio.cloudauth.net/cgi-bin/login" /tmp/ctin_verify_body.tmp
+grep -q 'name="cmd" value="authenticate"' /tmp/ctin_verify_body.tmp
 
 echo "== 10. Verify Full Decision Flow E2E (Consent 302, Decline 200, Anti-Replay 403) =="
 run_http_check \
@@ -301,7 +346,7 @@ if echo "${PORTAL_LOGS}" | grep -i -q "${SYNTHETIC_MAC}"; then
     echo "[FAIL] Raw synthetic MAC found in fastapi-portal logs!" >&2
     exit 1
 fi
-if echo "${PORTAL_LOGS}" | grep -F -q "${TOKEN_A}" || echo "${PORTAL_LOGS}" | grep -F -q "${TOKEN_B}"; then
+if echo "${PORTAL_LOGS}" | grep -F -q "${TOKEN_A}" || echo "${PORTAL_LOGS}" | grep -F -q "${TOKEN_B}" || echo "${PORTAL_LOGS}" | grep -F -q "${TOKEN_HPE_A}"; then
     echo "[FAIL] Raw session_token found in fastapi-portal logs!" >&2
     exit 1
 fi

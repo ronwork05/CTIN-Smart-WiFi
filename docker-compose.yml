@@ -77,6 +77,8 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./app/db/sql/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
       - ./app/db/sql/002_seed_demo.sql:/docker-entrypoint-initdb.d/002_seed_demo.sql:ro
+      - ./app/db/sql/003_radius_accounting.sql:/docker-entrypoint-initdb.d/003_radius_accounting.sql:ro
+      - ./app/db/sql/004_seed_ap22_lab.sql:/docker-entrypoint-initdb.d/004_seed_ap22_lab.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ctin_portal} -d ${POSTGRES_DB:-ctin_smart_wifi}"]
       interval: 5s
@@ -85,20 +87,26 @@ services:
     networks:
       - internal_db_net
 
-  # Optional AAA profile (--profile radius) for HPE Networking Instant On AP22.
+  # Optional AAA profile (--profile radius) for HPE Networking Instant On AP22 (Branch A).
   # SECURITY REQUIREMENT:
   #   - UDP 1812 (RADIUS Auth, RFC 2865) and UDP 1813 (RADIUS Accounting, RFC 2866)
   #     MUST BE BLOCKED from Guest VLAN at Firewall/ACL level!
-  #   - Allow UDP 1812/1813 ONLY from AP22 / Lab Management network after lab verification & PO approval.
-  #   - Actual FreeRADIUS clients.conf / SQL module config is deferred pending Week 2 AP22 lab verification.
+  #   - Allow UDP 1812/1813 ONLY from AP22 / Lab Management network (RADIUS_CLIENT_CIDR).
   freeradius:
-    image: freeradius/freeradius-server:latest-alpine
+    build:
+      context: ./freeradius
+      dockerfile: Dockerfile
     container_name: ctin-freeradius
     profiles: ["radius"]
     restart: unless-stopped
     environment:
       TZ: UTC
+      POSTGRES_DB: ${POSTGRES_DB:-ctin_smart_wifi}
+      POSTGRES_USER: ${POSTGRES_USER:-ctin_portal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}
       RADIUS_SHARED_SECRET: ${RADIUS_SHARED_SECRET:-CHANGE_ME_RADIUS_SECRET}
+      RADIUS_CLIENT_CIDR: ${RADIUS_CLIENT_CIDR:-127.0.0.1/32}
+      RADIUS_SESSION_TIMEOUT: ${RADIUS_SESSION_TIMEOUT:-900}
     ports:
       - "${RADIUS_BIND_IP:-127.0.0.1}:1812:1812/udp"
       - "${RADIUS_BIND_IP:-127.0.0.1}:1813:1813/udp"
@@ -106,4 +114,5 @@ services:
       postgres:
         condition: service_healthy
     networks:
+      - edge_net
       - internal_db_net

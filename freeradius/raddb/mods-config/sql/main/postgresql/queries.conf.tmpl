@@ -1,0 +1,105 @@
+# FreeRADIUS PostgreSQL queries for CTIN Smart WiFi V1.0 (PoC Branch A)
+# Authorizes only portal_sessions in status = 'GRANT_INITIATED' within 120s of decision.
+
+safe_characters = "@abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_: /"
+
+sql_user_name = "%{User-Name}"
+
+authorize_check_query = "\
+    SELECT 1 AS id, \
+           'ctin-' || LEFT(ps.session_token, 16) AS username, \
+           'Cleartext-Password' AS attribute, \
+           ps.session_token AS value, \
+           ':=' AS op \
+    FROM portal_sessions ps \
+    WHERE 'ctin-' || LEFT(ps.session_token, 16) = '%{SQL-User-Name}' \
+      AND ps.status = 'GRANT_INITIATED' \
+      AND ps.decided_at IS NOT NULL \
+      AND ps.decided_at >= NOW() - INTERVAL '120 seconds' \
+    LIMIT 1"
+
+authorize_reply_query = "\
+    SELECT 1 AS id, \
+           'ctin-' || LEFT(ps.session_token, 16) AS username, \
+           'Session-Timeout' AS attribute, \
+           '__RADIUS_SESSION_TIMEOUT__' AS value, \
+           ':=' AS op \
+    FROM portal_sessions ps \
+    WHERE 'ctin-' || LEFT(ps.session_token, 16) = '%{SQL-User-Name}' \
+      AND ps.status = 'GRANT_INITIATED' \
+      AND ps.decided_at IS NOT NULL \
+      AND ps.decided_at >= NOW() - INTERVAL '120 seconds' \
+    LIMIT 1"
+
+accounting {
+    reference = "%{tolower:type.%{%{Acct-Status-Type}:-none}.query}"
+
+    type {
+        accounting-on {
+            query = "\
+                UPDATE radacct \
+                SET acctstoptime = NOW(), \
+                    acctupdatetime = NOW(), \
+                    acctterminatecause = 'NAS-Reboot' \
+                WHERE acctstoptime IS NULL \
+                  AND nasipaddress = '%{NAS-IP-Address}'::inet"
+        }
+
+        accounting-off {
+            query = "\
+                UPDATE radacct \
+                SET acctstoptime = NOW(), \
+                    acctupdatetime = NOW(), \
+                    acctterminatecause = 'NAS-Reboot' \
+                WHERE acctstoptime IS NULL \
+                  AND nasipaddress = '%{NAS-IP-Address}'::inet"
+        }
+
+        start {
+            query = "\
+                INSERT INTO radacct ( \
+                    acctsessionid, acctuniqueid, username, nasipaddress, \
+                    nasportid, nasporttype, acctstarttime, acctupdatetime, \
+                    acctauthentic, calledstationid, callingstationid, framedipaddress \
+                ) VALUES ( \
+                    '%{Acct-Session-Id}', '%{Acct-Unique-Session-Id}', '%{SQL-User-Name}', \
+                    '%{NAS-IP-Address}'::inet, '%{NAS-Port-Id}', '%{NAS-Port-Type}', \
+                    NOW(), NOW(), '%{Acct-Authentic}', '%{Called-Station-Id}', \
+                    '%{Calling-Station-Id}', NULLIF('%{Framed-IP-Address}', '')::inet \
+                ) \
+                ON CONFLICT (acctuniqueid) DO UPDATE SET acctupdatetime = NOW()"
+        }
+
+        interim-update {
+            query = "\
+                UPDATE radacct \
+                SET acctupdatetime = NOW(), \
+                    acctsessiontime = NULLIF('%{Acct-Session-Time}', '')::bigint, \
+                    acctinputoctets = NULLIF('%{Acct-Input-Octets}', '')::bigint, \
+                    acctoutputoctets = NULLIF('%{Acct-Output-Octets}', '')::bigint \
+                WHERE acctuniqueid = '%{Acct-Unique-Session-Id}'"
+        }
+
+        stop {
+            query = "\
+                UPDATE radacct \
+                SET acctstoptime = NOW(), \
+                    acctupdatetime = NOW(), \
+                    acctsessiontime = NULLIF('%{Acct-Session-Time}', '')::bigint, \
+                    acctinputoctets = NULLIF('%{Acct-Input-Octets}', '')::bigint, \
+                    acctoutputoctets = NULLIF('%{Acct-Output-Octets}', '')::bigint, \
+                    acctterminatecause = '%{Acct-Terminate-Cause}' \
+                WHERE acctuniqueid = '%{Acct-Unique-Session-Id}'"
+        }
+    }
+}
+
+post-auth {
+    query = "\
+        INSERT INTO radpostauth ( \
+            username, pass, reply, calledstationid, callingstationid, authdate \
+        ) VALUES ( \
+            '%{SQL-User-Name}', '[REDACTED]', '%{reply:Packet-Type}', \
+            '%{Called-Station-Id}', '%{Calling-Station-Id}', NOW() \
+        )"
+}

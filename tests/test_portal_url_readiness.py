@@ -194,3 +194,55 @@ def test_t07_t08_runbook_completeness_and_hygiene() -> None:
         "lab-root-ca.crt",
     ):
         assert required in runbook
+
+
+def test_freeradius_branch_a_configs_sql_and_hygiene() -> None:
+    entrypoint = REPO_ROOT / "freeradius" / "entrypoint.sh"
+    raw_ep = entrypoint.read_bytes()
+    assert b"\r\n" not in raw_ep, "freeradius/entrypoint.sh must use LF line endings"
+    ep_text = raw_ep.decode("utf-8")
+    assert ep_text.startswith("#!/bin/sh\n")
+    assert "set -eu" in ep_text
+    assert "CHANGE_ME" in ep_text
+    assert "radiusd -C" in ep_text
+
+    queries_text = (
+        REPO_ROOT
+        / "freeradius"
+        / "raddb"
+        / "mods-config"
+        / "sql"
+        / "main"
+        / "postgresql"
+        / "queries.conf.tmpl"
+    ).read_text(encoding="utf-8")
+    assert "status = 'GRANT_INITIATED'" in queries_text
+    assert "120 seconds" in queries_text
+    assert "Session-Timeout" in queries_text
+    assert "[REDACTED]" in queries_text
+
+    sql_003 = (REPO_ROOT / "app" / "db" / "sql" / "003_radius_accounting.sql").read_text(
+        encoding="utf-8"
+    )
+    assert "CREATE TABLE IF NOT EXISTS radacct" in sql_003
+    assert "CREATE TABLE IF NOT EXISTS radpostauth" in sql_003
+    assert "TIMESTAMPTZ" in sql_003
+
+    sql_004 = (REPO_ROOT / "app" / "db" / "sql" / "004_seed_ap22_lab.sql").read_text(
+        encoding="utf-8"
+    )
+    for expected in (
+        "CTIN-SmartWiFi-Lab::CTIN-Lab-DemoA",
+        "CTIN-SmartWiFi-Lab::CTIN-Lab-DemoB",
+        "CTIN-SmartWiFi-Lab::Guest-Lab",
+        "captive-2022.aio.cloudauth.net",
+    ):
+        assert expected in sql_004
+    mac_pattern = re.compile(r"\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b")
+    assert not mac_pattern.findall(sql_004)
+
+    compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "003_radius_accounting.sql" in compose
+    assert "004_seed_ap22_lab.sql" in compose
+    pg_section = compose.split("  postgres:", 1)[1].split("  freeradius:", 1)[0]
+    assert "ports:" not in pg_section

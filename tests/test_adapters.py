@@ -15,7 +15,11 @@ from app.adapters.base import (
     ValidatedGrantTarget,
     VendorAdapter,
 )
-from app.adapters.errors import AdapterIntegrationError, InvalidGrantTargetError
+from app.adapters.errors import (
+    AdapterIntegrationError,
+    AdapterValidationError,
+    InvalidGrantTargetError,
+)
 from app.adapters.hpe_instant_on import HpeInstantOnAdapter
 from app.adapters.mock_adapter import MockAdapter
 from app.adapters.registry import build_default_registry
@@ -48,7 +52,11 @@ def test_registry_and_capabilities() -> None:
     assert isinstance(caps["mock"], AdapterCapabilities)
     assert isinstance(caps["hpe_instant_on"], AdapterCapabilities)
     assert "dev/test only" in caps["mock"].notes.lower()
-    assert "pending lab verification" in caps["hpe_instant_on"].notes.lower()
+    assert "branch a" in caps["hpe_instant_on"].notes.lower()
+    assert "3.4.2.0" in caps["hpe_instant_on"].notes
+    assert caps["hpe_instant_on"].supports_radius_accounting is True
+    assert "HTML_FORM_POST" in caps["hpe_instant_on"].auth_mechanisms
+    assert "RADIUS_AUTH" in caps["hpe_instant_on"].auth_mechanisms
 
     with pytest.raises(AdapterIntegrationError):
         registry.get("nonexistent_vendor")
@@ -124,33 +132,106 @@ def test_mock_ap_grant_endpoint_modes(client) -> None:
     assert timeout_resp.json()["status"] == "timeout"
 
 
-def test_hpe_instant_on_stub_fails_closed_until_lab_verified() -> None:
+def test_hpe_instant_on_branch_a_adapter_parses_and_builds_grant_form() -> None:
     adapter = HpeInstantOnAdapter()
 
-    with pytest.raises(AdapterIntegrationError) as exc_info:
-        adapter.parse_entry_request({"ap_id": "ap22-01"}, {})
-    assert exc_info.value.error_code == "hpe_instant_on_unverified"
+    # Valid AP22 3.4.2.0 redirect query params (synthetic test MACs only)
+    entry = adapter.parse_entry_request(
+        {
+            "cmd": "login",
+            "mac": "02:00:00:00:00:01",
+            "network": "Guest-Lab",
+            "ip": "172.16.0.30",
+            "apmac": "02:aa:bb:11:22:33",
+            "site": "CTIN-SmartWiFi-Lab",
+            "post": "captive-2022.aio.cloudauth.net",
+            "url": "http://neverssl.com/",
+        },
+        {"User-Agent": "Mozilla/5.0 (Linux; Android 14)"},
+    )
+    assert entry.vendor == "hpe_instant_on"
+    assert entry.ap_identifier == "CTIN-SmartWiFi-Lab::Guest-Lab"
+    assert entry.ssid == "Guest-Lab"
+    assert entry.client_mac == "02:00:00:00:00:01"
+    assert entry.client_ip == "172.16.0.30"
+    assert entry.raw_grant_target == "https://captive-2022.aio.cloudauth.net/cgi-bin/login"
+    assert entry.user_continue_url == "http://neverssl.com/"
+    assert entry.os_hint == "Android"
+    assert entry.extra_params["ap_mac_masked"] == "02:aa:bb:xx:xx:xx"
+    assert "02:aa:bb:11:22:33" not in str(entry.extra_params)
+    assert "02:00:00:00:00:01" not in str(entry.extra_params)
 
-    entry = EntryContext(
+    # Validation failures (400)
+    with pytest.raises(AdapterValidationError):
+        adapter.parse_entry_request({"post": "captive-2022.aio.cloudauth.net"}, {})
+    with pytest.raises(AdapterValidationError):
+        adapter.parse_entry_request({"network": "Guest-Lab"}, {})
+    with pytest.raises(AdapterValidationError):
+        adapter.parse_entry_request(
+            {"cmd": "logout", "network": "Guest-Lab", "post": "captive-2022.aio.cloudauth.net"},
+            {},
+        )
+
+    # Open Redirect / host whitelist enforcement (403)
+    for bad_post in (
+        "evil.example",
+        "http://captive-2022.aio.cloudauth.net",
+        "captive-2022.aio.cloudauth.net@evil.example",
+        "captive-2022.aio.cloudauth.net.evil.example",
+    ):
+        bad_entry = adapter.parse_entry_request(
+            {"cmd": "login", "network": "Guest-Lab", "post": bad_post},
+            {},
+        )
+        with pytest.raises(InvalidGrantTargetError):
+            adapter.validate_grant_target(bad_entry, ["captive-2022.aio.cloudauth.net"])
+
+    validated = adapter.validate_grant_target(entry, ["captive-2022.aio.cloudauth.net"])
+    assert validated == ValidatedGrantTarget(
+        target_url="https://captive-2022.aio.cloudauth.net/cgi-bin/login",
+        allowed_host="captive-2022.aio.cloudauth.net",
+    )
+
+    grant = adapter.build_grant_action(
+        "tok-abcdef1234567890xyz",
+        entry,
+        validated,
+        {"allowed_grant_hosts": ["captive-2022.aio.cloudauth.net"]},
+    )
+    assert grant.action_type == "HTML_FORM_POST"
+    assert grant.form_action_url == "https://captive-2022.aio.cloudauth.net/cgi-bin/login"
+    assert grant.form_fields["cmd"] == "authenticate"
+    assert grant.form_fields["user"].startswith("ctin-")
+    assert grant.form_fields["password"] == "tok-abcdef1234567890xyz"
+    assert grant.form_fields["url"] == "http://neverssl.com/"
+    assert grant.correlation_key == grant.radius_username
+
+    # Unsafe continue URLs must be stripped
+    unsafe_entry = EntryContext(
         vendor="hpe_instant_on",
-        ap_identifier="ap22-01",
+        ap_identifier="CTIN-SmartWiFi-Lab::Guest-Lab",
         client_mac=None,
         client_ip=None,
-        ssid=None,
-        raw_grant_target="https://evil.example/grant",
-        user_continue_url=None,
+        ssid="Guest-Lab",
+        raw_grant_target="https://captive-2022.aio.cloudauth.net/cgi-bin/login",
+        user_continue_url="javascript:alert(1)",
         vendor_session_ref=None,
-        os_hint=None,
+        os_hint="iOS",
+        extra_params={"ap_mac_masked": "02:aa:bb:xx:xx:xx", "site": "CTIN-SmartWiFi-Lab"},
     )
-    with pytest.raises(InvalidGrantTargetError):
-        adapter.validate_grant_target(entry, ["portal.ctin-lab.local"])
+    unsafe_grant = adapter.build_grant_action(
+        "tok-abcdef1234567890xyz",
+        unsafe_entry,
+        validated,
+        {"allowed_grant_hosts": ["captive-2022.aio.cloudauth.net"]},
+    )
+    assert "url" not in unsafe_grant.form_fields
 
-    validated = ValidatedGrantTarget(
-        target_url="https://portal.ctin-lab.local/grant",
-        allowed_host="portal.ctin-lab.local",
-    )
-    with pytest.raises(AdapterIntegrationError):
-        adapter.build_grant_action("tok", entry, validated, {})
+    keys = adapter.extract_reconciliation_keys(entry, grant)
+    assert keys["ap_identifier"] == "CTIN-SmartWiFi-Lab::Guest-Lab"
+    assert keys["ap_mac_masked"] == "02:aa:bb:xx:xx:xx"
+    assert keys["correlation_key"] == grant.correlation_key
+    assert "02:aa:bb:11:22:33" not in str(keys)
 
 
 def test_zero_vendor_branching_in_routers_and_services() -> None:

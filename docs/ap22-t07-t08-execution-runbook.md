@@ -133,24 +133,25 @@ Tài liệu này hướng dẫn từng bước thao tác thực tế khi nhận 
 | **Cô lập Guest VLAN (`TC-C06` sơ bộ)** | `TBD / Pending Lab` *(Chặn nội bộ CTIN, SSH `22`, DB `5432`, AP mgmt, `1812/1813`)* | `TBD` |
 | **Vị trí lưu Snapshot Rollback (`TC-E03`)** | `TBD / Pending Lab` *(Lưu nội bộ ngoài Git, đã redaction)* | `TBD` |
 
-### 4.2. Bản đồ Query Parameters Redirect thật từ AP22 `3.4.2.0` -> `EntryContext`
+### 4.2. Bản đồ Query Parameters Redirect thật từ AP22 `3.4.2.0` -> `EntryContext` (`lab-verified` 15/12/2026)
 
 | Trường `EntryContext` / Config | Tên tham số thật trên URL redirect AP22 | Ví dụ giá trị đã redaction | Ghi chú ánh xạ (`CTIN-Lab-DemoA` vs `CTIN-Lab-DemoB`) |
 | :--- | :--- | :--- | :--- |
-| `ap_identifier` | `TBD` | `CNTGKPP0G4` / `TBD` | Xác nhận khóa ghép với `deployment_sites` |
-| `ssid` | `TBD` | `CTIN-Lab-DemoA` / `CTIN-Lab-DemoB` | Khóa tách ngữ cảnh `proj-demo-a` vs `proj-demo-b` |
-| `client_mac` | `TBD` | `XX:XX:XX:XX:XX:XX` (mask) | Định dạng phân tách (`:` / `-` / không dấu) |
-| `client_ip` | `TBD` | `TBD` | Nếu AP22 có truyền sang |
-| `raw_grant_target` | `TBD` | `https://<grant-host>/...` | Dùng để cấu hình `allowed_grant_hosts` (bắt buộc `https`) |
-| `user_continue_url` | `TBD` | `TBD` | URL gốc khách định mở |
-| `vendor_session_ref` | `TBD` | `TBD` | Tham chiếu phiên của AP22 (nếu có) |
+| `ap_identifier` | `site` + `network` (`<site>::<network>`) | `CTIN-SmartWiFi-Lab::Guest-Lab` | Khóa resolve tenant phía server trên `deployment_sites` |
+| `ssid` | `network` | `Guest-Lab` (`CTIN-Lab-DemoA` / `CTIN-Lab-DemoB`) | Khóa tách ngữ cảnh `proj-demo-a` vs `proj-demo-b` |
+| `client_mac` | `mac` | `52:b7:36:XX:XX:XX` (mask) | Hex chữ thường dấu `:` (URL-encoded `%3A`); băm HMAC-SHA256 |
+| `client_ip` | `ip` | `172.16.0.30` | IP khách trong Guest subnet |
+| `ap_mac_masked` | `apmac` | `a8:ba:25:XX:XX:XX` (mask OUI) | Khớp OUI `A8:BA:25` của `CNTGKPP0G4`; luôn mask khi lưu/log |
+| `raw_grant_target` | `post` | `https://captive-2022.aio.cloudauth.net/cgi-bin/login` | Tham số `post` truyền hostname trần; ép whitelist `https` |
+| `user_continue_url` | `url` | `http://neverssl.com/` | URL gốc khách định mở |
+| `extra_params["cmd"]` | `cmd` | `login` | Kiểm tra hợp lệ `cmd == "login"` |
 
 ### 4.3. Kết quả đo cơ chế AAA, Log & Chốt quyết định PO (`T09`)
 
 | Hạng mục kiểm chứng | Kết quả đo thực tế trên lab |
 | :--- | :--- |
-| **Cơ chế cấp quyền khả dụng trên AP22 `3.4.2.0`** | `TBD` *(Ghi rõ Nhánh A `RADIUS UDP 1812/1813 + Accounting RFC 2865/2866` hay Nhánh B browser-driven `HTTP_REDIRECT` / `HTML_FORM_POST`)* |
-| **Đích cấp quyền (`allowed_grant_hosts`)** | `TBD` *(Danh sách host `https` hợp lệ của AP22 / Cloud Portal)* |
-| **Thời lượng phiên mạng (`Session-Timeout`)** | `TBD` *(Mục tiêu lab: `15 phút`)* |
-| **Nguồn xuất log AP22 / Cloud Portal & Múi giờ** | `TBD` *(Định dạng timestamp, offset GMT+7 vs UTC cho đối chiếu `±5s`)* |
-| **Quyết định PO tại cổng `T09` (Mở khóa `T10`)** | `[ ] Duyệt Nhánh A (RADIUS 1812/1813)` · `[ ] Duyệt Nhánh B (Browser-driven)` · Ngày/Người duyệt: `TBD` |
+| **Cơ chế cấp quyền khả dụng trên AP22 `3.4.2.0`** | **Nhánh A (`Guest Authentication` + `RADIUS Profile` + `HTML_FORM_POST` tới `https://captive-2022.aio.cloudauth.net/cgi-bin/login` kèm `cmd=authenticate`, `user`, `password`)** · Đã đo CNA bật thành công trên Android & iOS thật (`15/12/2026`). |
+| **Đích cấp quyền (`allowed_grant_hosts`)** | `["captive-2022.aio.cloudauth.net"]` |
+| **Thời lượng phiên mạng (`Session-Timeout`)** | `900` giây (`15 phút`, trả về qua RADIUS `Access-Accept`) |
+| **Nguồn xuất log AP22 / Cloud Portal & Múi giờ** | PostgreSQL `audit_events` + `radacct` (`Acct-Session-Id` Start/Stop) chuẩn UTC (`±5s` via `scripts/reconcile_and_redact_logs.py`) + Cloud Portal/AP22 |
+| **Quyết định PO tại cổng `T09` (Mở khóa `T10`)** | `[x] Duyệt Nhánh A (RADIUS 1812/1813)` · `[ ] Duyệt Nhánh B (Browser-driven)` · Ngày/Người duyệt: `15/12/2026 — PO Approved` |

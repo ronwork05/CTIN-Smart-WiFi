@@ -1,0 +1,16 @@
+# FreeRADIUS NAS client configuration for CTIN Smart WiFi V1.0 (PoC)
+# Secrets and client CIDRs are injected at container startup from .env (never hardcoded).
+
+client localhost {
+    ipaddr = 127.0.0.1
+    secret = __RADIUS_SHARED_SECRET__
+    proto = udp
+    require_message_authenticator = no
+}
+
+client ap22_lab {
+    ipaddr = __RADIUS_CLIENT_CIDR__
+    secret = __RADIUS_SHARED_SECRET__
+    proto = udp
+    require_message_authenticator = no
+}

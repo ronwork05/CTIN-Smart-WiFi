@@ -49,14 +49,130 @@ def test_unknown_or_inactive_site_fails_closed_403(client) -> None:
     assert "location" not in resp.headers
 
 
-def test_hpe_instant_on_endpoint_fails_closed_503_until_verified(client) -> None:
-    resp = client.get(
+def test_hpe_instant_on_endpoint_fails_closed_and_supports_branch_a_flow(client) -> None:
+    # Missing required query params -> Fail-Closed 400
+    resp_missing = client.get("/portal/hpe_instant_on", follow_redirects=False)
+    assert resp_missing.status_code == 400
+    assert "location" not in resp_missing.headers
+
+    # Unknown site -> Fail-Closed 403
+    resp_unknown = client.get(
         "/portal/hpe_instant_on",
-        params={"ap_id": "ap22-lab-01"},
+        params={
+            "cmd": "login",
+            "network": "Unknown-SSID",
+            "site": "CTIN-SmartWiFi-Lab",
+            "post": "captive-2022.aio.cloudauth.net",
+        },
         follow_redirects=False,
     )
-    assert resp.status_code == 503
-    assert "location" not in resp.headers
+    assert resp_unknown.status_code == 403
+    assert "location" not in resp_unknown.headers
+
+    # Seed AP22 Branch A sites for proj-demo-a and proj-demo-b
+    with client.app.state.session_factory() as db:
+        proj_a = db.scalar(select(Project).where(Project.code == "proj-demo-a"))
+        proj_b = db.scalar(select(Project).where(Project.code == "proj-demo-b"))
+        assert proj_a is not None and proj_b is not None
+        db.add_all(
+            [
+                DeploymentSite(
+                    project_id=proj_a.id,
+                    site_code="site-a-ap22-test",
+                    site_name="AP22 Lab A",
+                    vendor="hpe_instant_on",
+                    ap_identifier="CTIN-SmartWiFi-Lab::CTIN-Lab-DemoA",
+                    ssid_name="CTIN-Lab-DemoA",
+                    allowed_grant_hosts=["captive-2022.aio.cloudauth.net"],
+                    login_ttl_seconds=300,
+                    is_active=True,
+                ),
+                DeploymentSite(
+                    project_id=proj_b.id,
+                    site_code="site-b-ap22-test",
+                    site_name="AP22 Lab B",
+                    vendor="hpe_instant_on",
+                    ap_identifier="CTIN-SmartWiFi-Lab::CTIN-Lab-DemoB",
+                    ssid_name="CTIN-Lab-DemoB",
+                    allowed_grant_hosts=["captive-2022.aio.cloudauth.net"],
+                    login_ttl_seconds=300,
+                    is_active=True,
+                ),
+            ]
+        )
+        db.commit()
+
+    # Unlisted post host -> Fail-Closed 403
+    resp_evil = client.get(
+        "/portal/hpe_instant_on",
+        params={
+            "cmd": "login",
+            "network": "CTIN-Lab-DemoA",
+            "site": "CTIN-SmartWiFi-Lab",
+            "post": "evil.example",
+        },
+        follow_redirects=False,
+    )
+    assert resp_evil.status_code == 403
+    assert "location" not in resp_evil.headers
+
+    # Multi-tenant entry A & B
+    entry_a = client.get(
+        "/portal/hpe_instant_on",
+        params={
+            "cmd": "login",
+            "network": "CTIN-Lab-DemoA",
+            "site": "CTIN-SmartWiFi-Lab",
+            "post": "captive-2022.aio.cloudauth.net",
+            "mac": "02:00:00:00:00:01",
+            "apmac": "02:aa:bb:11:22:33",
+            "url": "http://neverssl.com/",
+        },
+    )
+    assert entry_a.status_code == 200
+    assert "Dự án Demo A" in entry_a.text
+    token_a = extract_session_token(entry_a.text)
+
+    entry_b = client.get(
+        "/portal/hpe_instant_on",
+        params={
+            "cmd": "login",
+            "network": "CTIN-Lab-DemoB",
+            "site": "CTIN-SmartWiFi-Lab",
+            "post": "captive-2022.aio.cloudauth.net",
+        },
+    )
+    assert entry_b.status_code == 200
+    assert "Dự án Demo B" in entry_b.text
+    token_b = extract_session_token(entry_b.text)
+
+    # Consent -> auto-submitting HTML_FORM_POST to captive-2022.aio.cloudauth.net/cgi-bin/login
+    consent_resp = client.post(
+        "/portal/decision",
+        data={"session_token": token_a, "decision": "consent"},
+        follow_redirects=False,
+    )
+    assert consent_resp.status_code == 200
+    assert 'action="https://captive-2022.aio.cloudauth.net/cgi-bin/login"' in consent_resp.text
+    assert 'name="cmd" value="authenticate"' in consent_resp.text
+    assert f'name="password" value="{token_a}"' in consent_resp.text
+
+    # Decline -> 200 Fail-Closed, replay -> 403
+    decline_resp = client.post(
+        "/portal/decision",
+        data={"session_token": token_b, "decision": "decline"},
+        follow_redirects=False,
+    )
+    assert decline_resp.status_code == 200
+    assert "location" not in decline_resp.headers
+
+    replay_resp = client.post(
+        "/portal/decision",
+        data={"session_token": token_b, "decision": "consent"},
+        follow_redirects=False,
+    )
+    assert replay_resp.status_code == 403
+    assert "location" not in replay_resp.headers
 
 
 def test_adapter_integration_error_during_grant_marks_session_error_503(app_factory) -> None:

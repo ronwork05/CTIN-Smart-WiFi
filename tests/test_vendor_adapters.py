@@ -39,27 +39,28 @@ def test_poc_adapters_implement_protocol_and_fail_closed_behavior() -> None:
     with pytest.raises(AdapterValidationError):
         mock.parse_entry_request({"grant_url": "https://mock-ap.local/grant"}, {})
 
-    with pytest.raises(AdapterIntegrationError) as hpe_err:
-        hpe.parse_entry_request({"ap_id": "ap22-01"}, {})
-    assert hpe_err.value.error_code == "hpe_instant_on_unverified"
+    with pytest.raises(AdapterValidationError):
+        hpe.parse_entry_request({"network": "Guest-Lab"}, {})
 
-    with pytest.raises(AdapterIntegrationError):
-        hpe.build_grant_action(
-            "tok",
-            EntryContext(
-                vendor="hpe_instant_on",
-                ap_identifier="ap22-01",
-                client_mac=None,
-                client_ip=None,
-                ssid=None,
-                raw_grant_target="https://portal.ctin-lab.local/grant",
-                user_continue_url=None,
-                vendor_session_ref=None,
-                os_hint=None,
-            ),
-            ValidatedGrantTarget("https://portal.ctin-lab.local/grant", "portal.ctin-lab.local"),
-            {},
-        )
+    hpe_entry = hpe.parse_entry_request(
+        {
+            "cmd": "login",
+            "network": "Guest-Lab",
+            "site": "CTIN-SmartWiFi-Lab",
+            "post": "captive-2022.aio.cloudauth.net",
+        },
+        {},
+    )
+    hpe_target = hpe.validate_grant_target(hpe_entry, ["captive-2022.aio.cloudauth.net"])
+    hpe_grant = hpe.build_grant_action(
+        "tok-1234567890abcdef",
+        hpe_entry,
+        hpe_target,
+        {"allowed_grant_hosts": ["captive-2022.aio.cloudauth.net"]},
+    )
+    assert hpe_grant.action_type == "HTML_FORM_POST"
+    assert hpe_grant.form_action_url == "https://captive-2022.aio.cloudauth.net/cgi-bin/login"
+    assert hpe_grant.form_fields["cmd"] == "authenticate"
 
 
 @pytest.mark.parametrize(
