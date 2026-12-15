@@ -1,12 +1,18 @@
 """HpeInstantOnAdapter stub for HPE Networking Instant On AP22 (HPE Instant On Cloud Portal).
 
-DEFERRED / PENDING LAB VERIFICATION & PO APPROVAL (DO NOT FABRICATE):
-- AP22 hardware SKU / hardware revision / exact firmware version
+LAB-VERIFIED HARDWARE & CLOUD PORTAL RUNTIME (observed on portal):
+- Device: HPE Networking Instant On AP22 (Hardware Model APIN0505, SKU R4W02A / AP22-RW, S/N CNTGKPP0G4)
+- Runtime firmware observed on HPE Instant On Cloud Portal: 3.4.2.0
+- Uplink observed on Cloud Portal: CTIN-HCM-CORE.ctin.vn
+- Guest Portal mode configured: Type: External
+
+DEFERRED / PENDING LAB VERIFICATION (Anh Nam) & PO APPROVAL (DO NOT FABRICATE):
 - HPE Instant On Cloud Portal management mode (Private Network Mode vs Router Mode)
-- Guest SSID / Guest VLAN ID and internal network firewall isolation rules
+- Guest SSID / Guest VLAN ID, DHCP/DNS, and internal network firewall isolation rules
+- Trusted TLS certificate & FQDN (<portal-domain>) for iOS / Android / Windows CNA
 - Minimal Walled Garden (Allowed Domains) list
 - Verification that Fail-Open / Bypass is disabled on AP22
-- Exact External Captive Portal redirect query parameter names on AP22 firmware
+- Exact External Captive Portal redirect query parameter names on AP22 firmware 3.4.2.0
 - Final grant mechanism: RADIUS (UDP 1812/1813, RFC 2865/2866) vs browser-driven grant
 """
 

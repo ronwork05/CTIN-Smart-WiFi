@@ -2,7 +2,7 @@
 
 **CTIN Smart WiFi V1.0 (PoC)** — Giải pháp WiFi Marketing cho thuê theo dự án.
 
-> **Trạng thái hiện tại (cập nhật 09/12/2026):** **Planning (`Đã gửi bộ rà soát trước Review #1 cho PO — chưa ký duyệt xong / chờ PO Approval`)**. Bộ tài liệu rà soát (`README/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md`, `CTIN/Reports/Report_09.12.26.S.md` bổ sung cho bản sáng `Report_09.12.26.md`, và Phiếu chốt quyết định PO Mục 2.2 cho `A-01`, `A-03`, `A-04`) đã trình PO trước phiên họp Review #1. Nhánh `main` (`5a51a47`, gồm 8 file theo dõi `.gitignore`, `README.md`, `Planning/README.md`, `Planning/01..05`) giữ nguyên bộ đặc tả chưa hợp nhất mã nguồn ứng dụng, **chưa kích hoạt Entry Gate và chưa gắn tag `v0.1.0-poc`**. Hạ tầng Ubuntu Lab VM (`ubuntu-docker-lab`) đã hoàn tất điều kiện tiên quyết W1 (Python `3.14.4` + `~/.venv`, `pytest 9.2.0`, Docker Engine `29.10.1` non-root, Docker Compose `v5.8.1`, Git `2.53.0`, `Etc/UTC` + NTP active). Đồng thời, 2 nhánh chuẩn bị kỹ thuật độc lập (`feat/poc-scaffold` tại `ac6dffd` với `33/33` `pytest` passed; `feat/db-schema-and-adapter-contract` tại `cc69917` với `22/22` `pytest` passed) đã được tích hợp sạch lên nhánh riêng **`integration/poc-core`** (đồng bộ `app/routers/portal.py`, validator Fail-Closed cho `MAC_HASH_SECRET`, đồng hồ DB cho hết hạn TTL, `Cache-Control: no-store`, structured UTC JSON log kèm `client_mac_hash`/`ap_mac`, mount `:ro` `001_schema.sql`/`002_seed_demo.sql` và healthcheck `/healthz` trong Docker Compose), đạt **`106/106` `pytest` passed** trên SQLite cục bộ — đang **chờ Review #1 / PO phê duyệt** trước khi hợp nhất lên `main` hoặc gắn `v0.1.0-poc`.
+> **Trạng thái hiện tại (cập nhật 15/12/2026):** **Review #1 Passed (PO Approved) — đã hợp nhất sạch `integration/poc-core` lên `main` và gắn tag `v0.1.0-poc`**. Trên phần cứng thật, **HPE Networking Instant On AP22** (`S/N: CNTGKPP0G4`, SKU `R4W02A`) đã online trên **HPE Instant On Cloud Portal** với **firmware runtime `3.4.2.0`**, uplink qua **`CTIN-HCM-CORE.ctin.vn`**, cấu hình Guest Portal **`Type: External`**; tuy nhiên thông số mạng/DNS/TLS/Walled Garden/AAA và query params redirect vẫn giữ **`TBD / Pending Lab (Anh Nam)`**. Nhánh chuẩn bị hiện tại **`feat/portal-url-lab-readiness`** bổ sung runbook dựng `Portal URL` (`https://<portal-domain>/portal`), phiếu đối chiếu gửi anh Nam và script kiểm tra cho `ubuntu-docker-lab` trước khi chạy E2E (`TC-E01`, `TC-E02`) trên PostgreSQL 16 + Nginx TLS 443. *(Hạ tầng `ubuntu-docker-lab` đã hoàn tất điều kiện tiên quyết W1: Python `3.14.4` + `~/.venv`, `pytest 9.2.0`, Docker Engine `29.10.1` non-root, Docker Compose `v5.8.1`, Git `2.53.0`, `Etc/UTC` + NTP active).*
 
 ---
 
@@ -48,31 +48,31 @@
 
 ---
 
-## 4. Trạng thái nhánh chuẩn bị kỹ thuật & Lộ trình hợp nhất sau Review #1
+## 4. Trạng thái nhánh & Lộ trình triển khai sau Review #1
 
-Tính đến ngày **09/12/2026** (chi tiết tại `CTIN/Reports/Report_09.12.26.S.md`), repository đang duy trì kỷ luật tách bạch giữa nhánh `main` (chỉ chứa tài liệu đặc tả) với nhánh tích hợp sạch `integration/poc-core` và 2 nhánh chuẩn bị lịch sử chưa merge lên `main`:
+Tính đến ngày **15/12/2026**, Review #1 đã được PO phê duyệt: nhánh `integration/poc-core` đã được hợp nhất (`--no-ff`) vào `main` và gắn tag **`v0.1.0-poc`**. Các bước chuẩn bị `Portal URL` (`https://<portal-domain>/portal`) cho `ubuntu-docker-lab` và phiếu đối chiếu gửi Anh Nam được tách riêng trên nhánh **`feat/portal-url-lab-readiness`**:
 
-| Nhánh | Commit | Phạm vi hiện có | Kết quả kiểm chứng cục bộ | Trạng thái quản trị |
+| Nhánh / Tag | Commit / Mốc | Phạm vi hiện có | Kết quả kiểm chứng cục bộ | Trạng thái quản trị |
 | :--- | :---: | :--- | :--- | :--- |
-| `main` | `5a51a47` | `.gitignore`, `README.md`, `Planning/01..05` (`8` file theo dõi; chưa có code ứng dụng) | Đã đồng bộ đặc tả AP22, đối chiếu `WMP_SRS_v1.0` & W1 Lab VM | **Draft — Chờ Review #1 / PO Approval** (chưa gắn `v0.1.0-poc`) |
-| `integration/poc-core` | *HEAD nhánh tích hợp* | Hợp nhất sạch 2 nhánh chuẩn bị (`app/`, `tests/`, `nginx/`, `docker-compose.yml`), đồng bộ `portal.py`, validator Fail-Closed `MAC_HASH_SECRET`, đồng hồ DB cho TTL expiry, `Cache-Control: no-store`, JSON log UTC kèm `client_mac_hash`/`ap_mac`, mount `:ro` `001_schema.sql`/`002_seed_demo.sql` & healthcheck `/healthz` | `pytest -v`: **106/106 passed** *(SQLite cục bộ + biên dịch SQL PostgreSQL)* | **Chờ Review #1 / PO Approval** trước khi hợp nhất lên `main` & chạy E2E trên `ubuntu-docker-lab` |
-| `feat/poc-scaffold` *(nhánh chuẩn bị lịch sử)* | `ac6dffd` | Khung FastAPI (`app/main.py`, `routers/`, `templates/`), `VendorAdapter`, `Dockerfile`, `docker-compose.yml`, `nginx/` TLS, `tests/` (`41` file) | `pytest -v`: **33/33 passed** *(SQLite cục bộ)* | Đã gộp vào `integration/poc-core` |
-| `feat/db-schema-and-adapter-contract` *(nhánh chuẩn bị lịch sử)* | `cc69917` | DDL PostgreSQL 16+ (`001_schema.sql`), seed cố định (`002_seed_demo.sql`), `PortalRepository`, `state_machine.py`, ORM đồng bộ (`CLICK`, `CHECK`, index CTR), `VendorAdapter` & AST/extensibility tests (`25` file) | `pytest -v`: **22/22 passed** *(SQLite + biên dịch SQL PostgreSQL)* | Đã gộp vào `integration/poc-core` |
+| `main` (`v0.1.0-poc`) | `v0.1.0-poc` | Hợp nhất sạch `integration/poc-core` (`app/`, `tests/`, `nginx/`, `docker-compose.yml`, `Planning/`, `.env.example`) | `pytest -v`: **106/106 passed** *(SQLite cục bộ + biên dịch SQL PostgreSQL)* | **Review #1 Passed (PO Approved)** — baseline PoC, chờ chạy E2E trên `ubuntu-docker-lab` |
+| `feat/portal-url-lab-readiness` | *Nhánh chuẩn bị hiện tại* | Đồng bộ thông số AP22 `3.4.2.0` / `CTIN-HCM-CORE.ctin.vn` / `Type: External`, gia cố header `@fail_closed` Nginx, runbook [lab-portal-url-and-ap22-checklist.md](./docs/lab-portal-url-and-ap22-checklist.md), script [gen_lab_tls_cert.sh](./scripts/gen_lab_tls_cert.sh) & [verify_portal_url.sh](./scripts/verify_portal_url.sh) | `pytest -v`: **pass toàn bộ suite + readiness tests** | **Sẵn sàng kéo lên `ubuntu-docker-lab`** để dựng & test `Portal URL` và đối chiếu với Anh Nam |
+| `integration/poc-core` *(đã gộp lên `main`)* | `50b975b` | Nhánh tích hợp hợp nhất `feat/poc-scaffold` (`ac6dffd`) & `feat/db-schema-and-adapter-contract` (`cc69917`) | `pytest -v`: **106/106 passed** | Đã hợp nhất vào `main` (`v0.1.0-poc`) |
 
-### Lộ trình hợp nhất & kiểm chứng sau khi PO phê duyệt (`Review #1 Passed`)
+### Lộ trình kiểm chứng ngay trên `ubuntu-docker-lab` & Tích hợp AP22 thật
 
-1. **Hợp nhất sạch lên `main` (`integration/poc-core` -> `main`):** Bước gộp 2 nhánh chuẩn bị, đồng bộ `app/routers/portal.py` và gia cố validator Fail-Closed `MAC_HASH_SECRET` đã hoàn tất và pass `106/106` `pytest` trên `integration/poc-core`. Sau khi PO ký duyệt Review #1, tiến hành hợp nhất nhánh tích hợp này vào `main`.
-2. **Đồng nhất môi trường & kiểm chứng E2E trên `ubuntu-docker-lab` (`TC-E01`, `TC-E02`):** Lưu ý `Dockerfile` sử dụng `python:3.12-slim` trong khi host `ubuntu-docker-lab` đang dùng Python `3.14.4` — mọi kiểm thử tái lập chạy qua Docker Compose để bảo đảm runtime đồng nhất, đồng thời thực thi kiểm thử E2E trên container **PostgreSQL 16 (tự chạy `001_schema.sql` & `002_seed_demo.sql`) + Nginx TLS 443 + FastAPI** với `APP_ENV=lab` và `MAC_HASH_SECRET` hợp lệ.
-3. **Tích hợp phần cứng thật (`hpe_instant_on`):** Chỉ triển khai `HpeInstantOnAdapter` (và `--profile radius` nếu chọn Nhánh A) sau khi thu thập đầy đủ thông số `lab-verified` trên **HPE Networking Instant On AP22** cùng Network (Anh Nam) và được PO phê duyệt.
+1. **Dựng & kiểm chứng E2E trên `ubuntu-docker-lab` (`TC-E01`, `TC-E02`):** Lưu ý `Dockerfile` sử dụng `python:3.12-slim` trong khi host `ubuntu-docker-lab` đang dùng Python `3.14.4` — mọi kiểm thử tái lập chạy qua Docker Compose để bảo đảm runtime đồng nhất, đồng thời thực thi kiểm thử E2E trên container **PostgreSQL 16 (tự chạy `001_schema.sql` & `002_seed_demo.sql`) + Nginx TLS 443 + FastAPI** với `APP_ENV=lab` và `MAC_HASH_SECRET` hợp lệ theo [docs/lab-portal-url-and-ap22-checklist.md](./docs/lab-portal-url-and-ap22-checklist.md) và [scripts/verify_portal_url.sh](./scripts/verify_portal_url.sh).
+2. **Đối chiếu hạ tầng lab cùng Anh Nam (`A-02`, `A-05`, `A-06`):** Chốt FQDN/IP `<portal-domain>`, chứng chỉ TLS tin cậy cho CNA `iOS`/`Android`/`Windows`, danh sách `Allowed Domains` (Walled Garden), cô lập Guest VLAN và bắt tham số redirect thực tế trên **HPE Networking Instant On AP22** (`CNTGKPP0G4`, firmware `3.4.2.0`, `Type: External`).
+3. **Tích hợp phần cứng thật (`hpe_instant_on`):** Chỉ triển khai `HpeInstantOnAdapter` (và `--profile radius` nếu chốt Nhánh A) sau khi thu thập đầy đủ thông số `lab-verified` trên AP22 và được PO phê duyệt.
 
-Cấu trúc dự kiến sau khi hợp nhất lên `main` gồm:
+Cấu trúc thư mục chính của repository:
 
 - `app/` — FastAPI core (`routers/`, `services/`, `logging_config.py`), PostgreSQL DDL/repository/state machine (`db/`), `VendorAdapter` (`hpe_instant_on`, `mock`)
-- `tests/` — Bộ kiểm thử tự động `pytest` (state machine nguyên tử, Open Redirect/Fail-Closed, AST zero vendor branching, `mock` adapter & mô phỏng mở rộng đa hãng)
+- `tests/` — Bộ kiểm thử tự động `pytest` (state machine nguyên tử, Open Redirect/Fail-Closed, AST zero vendor branching, readiness Nginx/Compose/scripts, `mock` adapter & mô phỏng mở rộng đa hãng)
 - `nginx/` — Cấu hình Nginx TLS reverse proxy (`HTTPS 443`)
+- `docs/` & `scripts/` — Runbook & Phiếu đối chiếu lab AP22 ([lab-portal-url-and-ap22-checklist.md](./docs/lab-portal-url-and-ap22-checklist.md)), script tạo cert smoke-test SAN ([gen_lab_tls_cert.sh](./scripts/gen_lab_tls_cert.sh)) và script kiểm tra `Portal URL` ([verify_portal_url.sh](./scripts/verify_portal_url.sh))
 - `docker-compose.yml` — Khởi chạy `nginx`, `fastapi-portal`, `postgres` (`internal_db_net`) và profile tùy chọn `--profile radius`
 
-Các lệnh kiểm chứng tiêu chuẩn trên Ubuntu Lab VM (`ubuntu-docker-lab`, sau khi hợp nhất mã nguồn):
+Các lệnh kiểm chứng tiêu chuẩn trên Ubuntu Lab VM (`ubuntu-docker-lab`):
 
 ```bash
 # Kiểm tra đồng bộ đồng hồ UTC cho đối chiếu log (±5s)
@@ -81,8 +81,9 @@ timedatectl status   # Kỳ vọng: Time zone: Etc/UTC, NTP service: active, Sys
 # Chạy unit/integration test tự động (state machine, Fail-Closed, Open Redirect, mock adapter)
 pytest
 
-# Dựng và dừng stack dịch vụ PoC (khuyến nghị chạy qua Docker để đồng nhất Python 3.12-slim & PG 16)
-docker compose up -d
+# Dựng stack, kiểm tra Portal URL (HTTPS 443) và dừng stack
+docker compose up -d --build
+./scripts/verify_portal_url.sh --domain <portal-domain> --ip <lab-ip> --insecure   # smoke-test với self-signed cert
 docker compose down
 ```
 
@@ -91,5 +92,5 @@ docker compose down
 ## 5. Quy tắc bảo mật & Quản trị tài liệu
 
 - **Tuyệt đối không commit** file `.env`, secret, API key, RADIUS shared secret, token, dữ liệu PII hoặc địa chỉ MAC thật của người dùng/thiết bị cá nhân lên repository.
-- **Quản trị nhánh & nghiệm thu:** Không merge `integration/poc-core`, `feat/poc-scaffold` hay `feat/db-schema-and-adapter-contract` vào `main` và không gắn tag `v0.1.0-poc` khi chưa có phê duyệt của PO tại Review #1; kết quả `pytest` trên `mock` chỉ xác minh logic phần mềm cục bộ và **không thay thế** Gate `3/3` OS trên **HPE Networking Instant On AP22** thật.
+- **Quản trị nhánh & nghiệm thu:** Mọi thay đổi mới phải phát triển trên nhánh riêng, chạy pass `pytest` / E2E và qua rà soát trước khi hợp nhất vào `main` (chỉ gắn tag mới khi được PO phê duyệt); kết quả `pytest` trên `mock` chỉ xác minh logic phần mềm cục bộ và **không thay thế** Gate `3/3` OS trên **HPE Networking Instant On AP22** thật.
 - Mọi ảnh chụp, log và bằng chứng đối chiếu trước khi chia sẻ phải đi qua quy trình ẩn dữ liệu (**redaction**) tại [Planning/04-test-matrix-and-acceptance.md](./Planning/04-test-matrix-and-acceptance.md).
