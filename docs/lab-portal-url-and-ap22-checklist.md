@@ -1,9 +1,9 @@
 # Runbook `Portal URL` (`ubuntu-docker-lab`) & Phiếu Đối Chiếu Lab AP22 — CTIN Smart WiFi V1.0 (PoC)
 
-Tài liệu này hướng dẫn dựng và kiểm chứng **`Portal URL`** (`https://<portal-domain>/portal`) trên máy chủ **`ubuntu-docker-lab`** sau mốc **Review #1 (`v0.1.0-poc`)**, đồng thời cung cấp **Phiếu đối chiếu kỹ thuật gửi Anh Nam (Network)** để chốt các thông số hạ tầng mạng, DNS/TLS, Walled Garden và External Captive Portal trên **HPE Networking Instant On AP22**.
+Tài liệu này hướng dẫn dựng và kiểm chứng **`Portal URL`** (`https://<portal-domain>/portal`) trên máy chủ **`ubuntu-docker-lab`** sau mốc **Review #1 (`v0.1.0-poc`)**, đồng thời cung cấp **Phiếu đối chiếu kỹ thuật** để **Chủ dự án / Reviewer tổng (PO)** tự duyệt/xử lý các phần chuẩn và **chỉ tham vấn Anh Nam (Hỗ trợ & Cố vấn Network)** cho các thông số đặc thù hạ tầng mạng, DNS/TLS, Walled Garden và External Captive Portal trên **HPE Networking Instant On AP22** không thể tự quyết.
 
 > **Nguyên tắc an toàn & chống suy diễn:**
-> - **Không bịa** địa chỉ IP, FQDN nội bộ CTIN, chứng chỉ, secret hoặc tên query parameter của AP22. Mọi thông số hạ tầng lab chưa xác minh giữ nguyên trạng thái **`TBD / Cần xác nhận với anh Nam`** và dùng placeholder `https://<portal-domain>/portal`.
+> - **Không bịa** địa chỉ IP, FQDN nội bộ CTIN, chứng chỉ, secret hoặc tên query parameter của AP22. Mọi thông số hạ tầng lab chưa xác minh giữ nguyên trạng thái **`TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)`** và dùng placeholder `https://<portal-domain>/portal`.
 > - Giữ nguyên **Fail-Closed**, kiểm tra chống **Open Redirect** (`https` + `allowed_grant_hosts`), và **không rẽ nhánh `if vendor == ...`** trong FastAPI.
 > - Tuyệt đối **không commit** `.env`, chứng chỉ/khóa riêng tư (`*.crt`, `*.key`, `*.pem`), PII hoặc địa chỉ MAC thật lên Git.
 
@@ -17,7 +17,7 @@ Tài liệu này hướng dẫn dựng và kiểm chứng **`Portal URL`** (`htt
   - Xử lý quyết định: `POST https://<portal-domain>/portal/decision`.
   - Healthcheck nội bộ / reverse proxy: `https://<portal-domain>/healthz`.
 
-| Hạng mục | Giá trị đã xác minh (`lab-verified`) | Phần còn `TBD / Cần xác nhận với anh Nam` |
+| Hạng mục | Giá trị đã xác minh (`lab-verified`) | Phần còn `TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)` |
 | :--- | :--- | :--- |
 | **Phần cứng AP22** | `HPE Networking Instant On AP22` (`APIN0505` / SKU `R4W02A`, S/N thân máy `CNTGKPP0G4`, MAC thân máy đã che `A8:BA:25:XX:XX:XX`) | — |
 | **Firmware & Uplink** | Firmware runtime trên Cloud Portal: **`3.4.2.0`** · Uplink: **`CTIN-HCM-CORE.ctin.vn`** | Chế độ quản lý (`Private Network Mode` hay `Router Mode`) |
@@ -59,7 +59,7 @@ Mở `.env` và cập nhật tối thiểu các trường sau:
   > **Cảnh báo:** Chứng chỉ self-signed **KHÔNG** đạt chuẩn cho **Captive Network Assistant (CNA)** trên `iOS` / `Android` / `Windows`. Chỉ dùng để test `curl` / Docker Compose nội bộ trên VM.
 
 - **Nhánh 2 — Kiểm thử CNA thật trên `iOS` / `Android` / `Windows` qua AP22:**
-  - Đặt fullchain chứng chỉ do **CA tin cậy** cấp (Internal CA CTIN đã cài root cert lên 3 thiết bị test lab, hoặc Public CA như Let's Encrypt DNS-01 — hiện `TBD / Cần xác nhận với anh Nam`) có **SAN khớp chính xác `<portal-domain>`** vào:
+  - Đặt fullchain chứng chỉ do **CA tin cậy** cấp (Internal CA CTIN đã cài root cert lên 3 thiết bị test lab, hoặc Public CA như Let's Encrypt DNS-01 — hiện `TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)`) có **SAN khớp chính xác `<portal-domain>`** vào:
     - `nginx/certs/portal.crt` (`chmod 644`)
     - `nginx/certs/portal.key` (`chmod 600`)
 
@@ -92,16 +92,16 @@ docker compose down
 
 ---
 
-## 3. Phiếu đối chiếu & Danh mục cần chốt với Anh Nam (Network)
+## 3. Phiếu đối chiếu & Danh mục cần chốt (PO duyệt; tham vấn Anh Nam — Cố vấn Network khi cần phần hạ tầng)
 
-Toàn bộ các mục dưới đây hiện ở trạng thái **`TBD / Cần xác nhận với anh Nam`** trước khi gắn `https://<portal-domain>/portal` lên HPE Instant On Cloud Portal (`Guest Portal -> Type: External`) và lập trình `HpeInstantOnAdapter`:
+Toàn bộ các mục dưới đây hiện ở trạng thái **`TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)`** trước khi gắn `https://<portal-domain>/portal` lên HPE Instant On Cloud Portal (`Guest Portal -> Type: External`) và lập trình `HpeInstantOnAdapter`:
 
 | STT | Hạng mục cần chốt | Giá trị hiện tại | Yêu cầu kỹ thuật bắt buộc & Ghi chú đối chiếu |
 | :---: | :--- | :--- | :--- |
-| **1** | **FQDN `<portal-domain>` & IP `ubuntu-docker-lab`** | `TBD / Cần xác nhận với anh Nam` | Tên miền chính thức và IP tĩnh của `ubuntu-docker-lab` mà máy khách ở **Guest VLAN** phân giải được DNS và truy cập được cổng `TCP 443`. |
-| **2** | **Guest SSID / Guest VLAN / DHCP / DNS & Firewall ACL** | `TBD / Cần xác nhận với anh Nam` | Cô lập Guest VLAN hoàn toàn khỏi mạng nội bộ CTIN (`CTIN-HCM-CORE.ctin.vn`), SSH VM, PostgreSQL, IP quản trị AP22 và cổng RADIUS `UDP 1812/1813`. Trước cấp quyền chỉ mở DNS, DHCP và `HTTPS 443` tới `ubuntu-docker-lab`. |
-| **3** | **Chứng chỉ TLS tin cậy cho CNA (`3/3` OS)** | `TBD / Cần xác nhận với anh Nam` | Chốt phương án CA (Public CA như Let's Encrypt DNS-01 hoặc Internal CA đã cài root cert trên iOS/Android/Windows test) có **SAN khớp `<portal-domain>`**. Không dùng self-signed cho bài test CNA `TC-A01..A03`. |
-| **4** | **`Allowed Domains` (Walled Garden) trên AP22** | `TBD / Cần xác nhận với anh Nam` | Danh sách domain tối thiểu trong Cloud Portal (`Guest Portal -> Allowed Domains`), bắt buộc chứa `<portal-domain>` và chỉ mở các domain thật sự cần thiết để CNA bật trang chào. |
-| **5** | **Chế độ quản lý & Tắt Fail-Open / Bypass trên AP22** | `TBD / Cần xác nhận với anh Nam` | Xác nhận `Private Network Mode` hay `Router Mode` trên AP22 (`CNTGKPP0G4`, firmware `3.4.2.0`), và xác minh **tắt hoàn toàn Fail-Open / Bypass** khi Portal/DB/RADIUS gián đoạn (`TC-C05`). |
-| **6** | **Cơ chế AAA & `Session-Timeout` & Nguồn xuất log** | `TBD / Cần xác nhận với anh Nam` | Chốt **Nhánh A** (`RADIUS UDP 1812/1813` Auth + Accounting `Start`/`Interim-Update`/`Stop` theo `RFC 2865/2866`) hoặc **Nhánh B** (browser-driven), thời lượng phiên mạng (`Session-Timeout`), và nguồn/múi giờ log Cloud Portal/AP22 để đối chiếu `UTC ±5s` (`TC-D01/D02`). |
-| **7** | **Quy trình bắt tham số redirect AP22 & Ánh xạ 2 dự án** | `TBD / Cần xác nhận với anh Nam` | Khi thử nối SSID khách trên AP22 với `Portal URL = https://<portal-domain>/portal/hpe_instant_on`, bắt URL redirect thực tế bằng **DevTools / Network trên máy test lab** (hoặc bắt gói ngắn hạn có redaction trước khi chia sẻ — **không** đổi `nginx/nginx.conf` sang `$request_uri` vĩnh viễn để tránh ghi token/PII vào access log). Từ đó chốt danh sách query params cho `parse_entry_request()`, `allowed_grant_hosts` và ánh xạ `proj-demo-a` (`site-a-lab-01`) / `proj-demo-b` (`site-b-lab-02`). |
+| **1** | **FQDN `<portal-domain>` & IP `ubuntu-docker-lab`** | `TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)` | Tên miền chính thức và IP tĩnh của `ubuntu-docker-lab` mà máy khách ở **Guest VLAN** phân giải được DNS và truy cập được cổng `TCP 443`. |
+| **2** | **Guest SSID / Guest VLAN / DHCP / DNS & Firewall ACL** | `TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)` | Cô lập Guest VLAN hoàn toàn khỏi mạng nội bộ CTIN (`CTIN-HCM-CORE.ctin.vn`), SSH VM, PostgreSQL, IP quản trị AP22 và cổng RADIUS `UDP 1812/1813`. Trước cấp quyền chỉ mở DNS, DHCP và `HTTPS 443` tới `ubuntu-docker-lab`. |
+| **3** | **Chứng chỉ TLS tin cậy cho CNA (`3/3` OS)** | `TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)` | Chốt phương án CA (Public CA như Let's Encrypt DNS-01 hoặc Internal CA đã cài root cert trên iOS/Android/Windows test) có **SAN khớp `<portal-domain>`**. Không dùng self-signed cho bài test CNA `TC-A01..A03`. |
+| **4** | **`Allowed Domains` (Walled Garden) trên AP22** | `TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)` | Danh sách domain tối thiểu trong Cloud Portal (`Guest Portal -> Allowed Domains`), bắt buộc chứa `<portal-domain>` và chỉ mở các domain thật sự cần thiết để CNA bật trang chào. |
+| **5** | **Chế độ quản lý & Tắt Fail-Open / Bypass trên AP22** | `TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)` | Xác nhận `Private Network Mode` hay `Router Mode` trên AP22 (`CNTGKPP0G4`, firmware `3.4.2.0`), và xác minh **tắt hoàn toàn Fail-Open / Bypass** khi Portal/DB/RADIUS gián đoạn (`TC-C05`). |
+| **6** | **Cơ chế AAA & `Session-Timeout` & Nguồn xuất log** | `TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)` | Chốt **Nhánh A** (`RADIUS UDP 1812/1813` Auth + Accounting `Start`/`Interim-Update`/`Stop` theo `RFC 2865/2866`) hoặc **Nhánh B** (browser-driven), thời lượng phiên mạng (`Session-Timeout`), và nguồn/múi giờ log Cloud Portal/AP22 để đối chiếu `UTC ±5s` (`TC-D01/D02`). |
+| **7** | **Quy trình bắt tham số redirect AP22 & Ánh xạ 2 dự án** | `TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)` | Khi thử nối SSID khách trên AP22 với `Portal URL = https://<portal-domain>/portal/hpe_instant_on`, bắt URL redirect thực tế bằng **DevTools / Network trên máy test lab** (hoặc bắt gói ngắn hạn có redaction trước khi chia sẻ — **không** đổi `nginx/nginx.conf` sang `$request_uri` vĩnh viễn để tránh ghi token/PII vào access log). Từ đó chốt danh sách query params cho `parse_entry_request()`, `allowed_grant_hosts` và ánh xạ `proj-demo-a` (`site-a-lab-01`) / `proj-demo-b` (`site-b-lab-02`). |

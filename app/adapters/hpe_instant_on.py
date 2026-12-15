@@ -6,7 +6,7 @@ LAB-VERIFIED HARDWARE & CLOUD PORTAL RUNTIME (observed on portal):
 - Uplink observed on Cloud Portal: CTIN-HCM-CORE.ctin.vn
 - Guest Portal mode configured: Type: External
 
-DEFERRED / PENDING LAB VERIFICATION (Anh Nam) & PO APPROVAL (DO NOT FABRICATE):
+DEFERRED / PENDING LAB VERIFICATION (Network advisory: Anh Nam as needed) & PO APPROVAL (DO NOT FABRICATE):
 - HPE Instant On Cloud Portal management mode (Private Network Mode vs Router Mode)
 - Guest SSID / Guest VLAN ID, DHCP/DNS, and internal network firewall isolation rules
 - Trusted TLS certificate & FQDN (<portal-domain>) for iOS / Android / Windows CNA

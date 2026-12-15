@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Generate a self-signed TLS certificate WITH SAN for ubuntu-docker-lab smoke-testing ONLY.
 # Real HPE Instant On AP22 CNA testing across iOS / Android / Windows requires a trusted CA cert
-# agreed with Network (Anh Nam). NEVER commit *.crt or *.key files to Git.
+# approved by PO (with Network advisory from Anh Nam as needed). NEVER commit *.crt or *.key files to Git.
 
 usage() {
     cat <<'EOF'
@@ -69,4 +69,4 @@ echo "  - SAN        : DNS:${PORTAL_DOMAIN}"
 echo
 echo "WARNING: Self-signed certificates are ONLY for local smoke-testing on ubuntu-docker-lab."
 echo "For real AP22 CNA verification (iOS / Android / Windows), replace with a trusted CA cert"
-echo "aligned with Anh Nam. NEVER commit nginx/certs/*.crt or *.key to Git."
+echo "approved by PO (with Network advisory from Anh Nam as needed). NEVER commit nginx/certs/*.crt or *.key to Git."

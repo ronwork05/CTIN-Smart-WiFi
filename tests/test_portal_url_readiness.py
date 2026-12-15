@@ -135,7 +135,7 @@ def test_runbook_completeness_for_lab_and_ap22() -> None:
     )
     for required in (
         "https://<portal-domain>/portal",
-        "TBD / Cần xác nhận với anh Nam",
+        "TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)",
         "3.4.2.0",
         "CNTGKPP0G4",
         "Allowed Domains",
