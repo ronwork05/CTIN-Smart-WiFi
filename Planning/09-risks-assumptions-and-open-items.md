@@ -1,0 +1,77 @@
+# 09 — Risks, Assumptions & Open Items — CTIN Smart WiFi Marketing (SWM)
+
+| Thuộc tính | Giá trị |
+| :--- | :--- |
+| **Mã tài liệu** | `SWM-PLN-09` |
+| **Đối tượng đọc chính** | PO, Architect, Network |
+| **Trạng thái** | `Active Baseline v2.0` (lập `2026-12-16`) — tài liệu **sống**, cập nhật sau mỗi Checkpoint |
+| **Liên quan** | [01](./01-enterprise-architecture-and-roadmap.md) · [02](./02-system-architecture.md) · [04](./04-hardware-abstraction-and-adapter-spec.md) · [06](./06-lab-test-matrix-and-acceptance.md) · [07](./07-snapshot-rollback-and-recovery-strategy.md) · [08](./08-architecture-decision-records.md) |
+
+**Thang đánh giá:** Xác suất (`P`) và Tác động (`I`): `Thấp / Trung bình / Cao`. Mức độ = tổ hợp (`Cao` nếu có ít nhất một `Cao` và cái còn lại ≥ `Trung bình`).
+
+---
+
+## 1. Sổ theo dõi Rủi ro (`R-01..R-10`)
+
+| ID | Rủi ro | P | I | Mức | Biện pháp giảm thiểu | Chủ sở hữu | Liên quan |
+| :--- | :--- | :-: | :-: | :-: | :--- | :-: | :--- |
+| **R-01** | **CNA khác biệt theo OS/phiên bản** (iOS/Android/Windows): CNA không bật, chặn JS/cookie, đóng cửa sổ sớm | Cao | Cao | **Cao** | Portal SSR + JS tối thiểu (`ADR-012`); fallback link mở trình duyệt; test `3/3` OS thật (`TC-CP1-01..03`); ghi `model/OS` trong Inventory | Dev | `06` |
+| **R-02** | **AP22 là Cloud-Managed, không có API Tier 2**; thay đổi firmware/Cloud có thể đổi hành vi redirect/POST | Trung bình | Cao | **Cao** | Capability Truth (`ADR-003`); Runbook + Snapshot S1; khóa phiên bản firmware khi test; contract test sau mỗi nâng cấp | Dev/Network | `04`, `07` |
+| **R-03** | **Đối tác hiểu nhầm "User mới/cũ"** (kỳ vọng đếm theo người) do MAC Randomization | Cao | Trung bình | **Cao** | Định danh 2 Tầng + nhãn UI "Ước lượng theo thiết bị" (`ADR-004`); tài liệu giải thích cho đối tác; đào tạo bán hàng | PO | `05` §3 |
+| **R-04** | **Rủi ro pháp lý PII/Consent** (NĐ 13/2023, luật BVDLCN) khi chuyển từ Lab sang người dùng thật | Trung bình | Cao | **Cao** | Privacy-by-Design (`ADR-005`); consent tách mục đích; mã hóa/mask; audit; rà soát pháp lý trước `Test Small Size` (`TBD-05`) | PO | `05` §4 |
+| **R-05** | **Tải đột biến sự kiện/CCU** (đông khách giờ cao điểm, sự kiện) vượt khả năng 1 VM | Trung bình | Trung bình | Trung bình | NFR đo p95; scale path `Redis`/`Streams`/`ClickHouse` (`ADR-011`); rate-limit; kiểm thử tải trước Small Size | Dev | `02` §6 |
+| **R-06** | **Trượt phạm vi sang CRM/POS/Email-SMS automation** | Cao | Trung bình | **Cao** | Ranh giới In-Core vs Hooks (`ADR-006`); mọi yêu cầu mới qua ADR + PO duyệt | PO | `01` §3 |
+| **R-07** | **Lệch đồng hồ** làm sai đối soát log (`±5s`) | Trung bình | Trung bình | Trung bình | NTP `Etc/UTC` cho VM; kiểm tra đầu mỗi phiên test; cảnh báo drift | Dev/Network | `06` §5 |
+| **R-08** | **Sai ACL/VLAN làm hở mạng nội bộ** (Guest-to-LAN pivot) | Trung bình | Cao | **Cao** | ACL 2 lớp; probe `TC-CP1-08` sau mỗi thay đổi; Snapshot S2; Cố vấn Network rà soát | Network | `02` §5, `07` |
+| **R-09** | **Nợ kỹ thuật từ Fast-Spike (CP2a)** nếu không chuẩn hóa sang 2b | Trung bình | Trung bình | Trung bình | Đánh dấu `# SPIKE-2A`, thư mục riêng; **xóa** khi `TC-CP2-03` đạt; review theo checklist CP2 | Dev | `03` §3, `ADR-008` |
+| **R-10** | **Phụ thuộc 1 người** (Researcher/Dev đơn lẻ), thiếu dự phòng nhân sự | Cao | Trung bình | **Cao** | Tài liệu đầy đủ (`Planning/`); runbook; commit thường xuyên; tự động hóa kiểm thử; PO sắp xếp người dự phòng cho Pilot | PO | `01` §6 |
+
+---
+
+## 2. Giả định Hạ tầng Mạng Lab còn mở (`A-LAB-01..06`)
+
+> Giá trị thật **không** đưa vào repo. Mỗi mục cần được **PO chốt**, và **tham vấn Cố vấn Network** chỉ khi liên quan đặc thù hạ tầng.
+
+| ID | Hạng mục | Mô tả / Việc cần chốt | Trạng thái | Người chốt |
+| :--- | :--- | :--- | :---: | :---: |
+| **A-LAB-01** | `<guest-vlan-id>` | VLAN Guest tagged cho 2 SSID; cô lập khỏi LAN | Open | PO + Cố vấn Network |
+| **A-LAB-02** | `<lab-ip>` | IP tĩnh Lab VM (Bridged Adapter, tách Guest VLAN) | Open | PO |
+| **A-LAB-03** | `<portal-domain>` | DNS nội bộ Lab (`A` → `<lab-ip>`) cho Portal; ảnh hưởng CNA/cert | Open | PO |
+| **A-LAB-04** | TLS | **Local Lab Root CA** (cài trên 3 OS) vs Let's Encrypt DNS-01 (tùy chọn); tác động tới CNA trên từng OS | Open | PO |
+| **A-LAB-05** | Firewall ACL 2 lớp + `UDP 1812/1813` | Chỉ mở `TCP 443` tới `<lab-ip>`; chặn LAN/SSH/PG/IP quản trị; `1812/1813` chỉ giữa `<ap22-mgmt-ip>` ↔ `<lab-ip>` | Open | PO + Cố vấn Network |
+| **A-LAB-06** | Hành vi/Log Cloud Portal | Định dạng + múi giờ log Cloud Portal; **Private Network Mode**; hỗ trợ CoA/Disconnect (`UNKNOWN` tại [04](./04-hardware-abstraction-and-adapter-spec.md)) | Open | PO + Cố vấn Network |
+
+---
+
+## 3. Ánh xạ `TBD-01..TBD-07` của `WMP_SRS_v1.0`
+
+| TBD | Nội dung (theo `SL_SRS-WMP`) | Cách xử lý trong bộ Planning | Trạng thái |
+| :--- | :--- | :--- | :---: |
+| **TBD-01** | Quy mô tải/tenant/AP | Mục tiêu Lab (1 tenant/1 AP); NFR `02` §6; chốt khi có số đo Small Size | Hoãn tới Pilot |
+| **TBD-02** | Danh mục vendor/model/firmware/access method | AP22 đã quan sát (`04` §3); các hãng khác `UNKNOWN` (`04` §6) | Một phần |
+| **TBD-03** | Latency/SLA/RPO/RTO | Đề xuất trong `02` §6 và `07` §5; chính thức sau đo thực tế | Đề xuất |
+| **TBD-04** | Auth/OTP provider & domain/TLS | Domain/TLS Lab: `A-LAB-03/04`; OTP/Zalo: CP-ADV | Một phần |
+| **TBD-05** | Consent/retention/legal | Thiết kế kỹ thuật ở `05` §4; **rà soát pháp lý** trước Small Size | Chờ pháp lý |
+| **TBD-06** | Ưu tiên phase / role matrix / quota / rate limit | Phase = Checkpoint (`01` §4); RBAC cơ bản CP3; rate limit ở `03` §6 | Một phần |
+| **TBD-07** | SDK runtime/signing/sandbox/schema vật lý | Schema vật lý: `05`; Adapter in-process (Python); signing/sandbox: CP-ADV | Một phần |
+
+> Ghi chú đối chiếu: `WMP_SRS_v1.0` vẫn ở trạng thái *Draft for review*; bộ Planning này **không** coi nó là bất biến và chỉ kế thừa các nguyên tắc đã được xác nhận lại (Fail-Closed, Capability Truth, Consent tách mục đích, UTC, không đồng nhất MAC với con người).
+
+---
+
+## 4. Checklist Điều kiện sẵn sàng: `Test Lab` → `Test Small Size`
+
+PO chỉ cho phép sang **Test Small Size** khi **tất cả** mục dưới đạt:
+
+| # | Điều kiện | Nguồn kiểm chứng | Đạt |
+| :-: | :--- | :--- | :-: |
+| 1 | CP1, CP2, CP3 (Lab) đã được PO ký nghiệm thu | `06` §6 | ☐ |
+| 2 | Không còn lỗi mức nghiêm trọng (Fail-Closed, cô lập VLAN, rò PII) | `06` | ☐ |
+| 3 | Rà soát pháp lý PII/Consent hoàn tất; văn bản điều khoản được duyệt | `TBD-05`, `R-04` | ☐ |
+| 4 | Chính sách retention & quy trình DSR/rút consent đã định nghĩa | `05` §4 | ☐ |
+| 5 | Backup tự động + drill restore thành công; RPO/RTO chốt | `07` §5 | ☐ |
+| 6 | Hạ tầng Small Size sẵn sàng (VM/server, TLS hợp lệ, DNS thật, ACL đã duyệt) | `A-LAB-01..06` | ☐ |
+| 7 | Kiểm thử tải cơ bản đạt NFR (p95, CCU dự kiến) | `02` §6 | ☐ |
+| 8 | Thông báo tới khách hàng cửa hàng/biển báo thu thập dữ liệu đã chuẩn bị | `R-04` | ☐ |
+| 9 | Kế hoạch dự phòng nhân sự/vận hành 24/7 cho Pilot | `R-10` | ☐ |
+| 10 | Xóa toàn bộ Fast-Spike; không còn dữ liệu/secret thật trong repo | `R-09`, `06` §5.2 | ☐ |

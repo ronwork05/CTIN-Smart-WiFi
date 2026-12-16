@@ -1,45 +1,74 @@
-# Planning — CTIN Smart WiFi V1.0 (PoC 6–8 tuần)
+# Planning — CTIN Smart WiFi Marketing (SWM)
 
-Thư mục `Planning/` lưu trữ toàn bộ tài liệu định hướng, kiến trúc phần mềm, hợp đồng tích hợp thiết bị mạng, kế hoạch kiểm thử và quản trị rủi ro cho giai đoạn **PoC (Proof of Concept)** của dự án **CTIN Smart WiFi V1.0 — WiFi Marketing cho thuê theo dự án**.
+Thư mục `Planning/` là **bộ tài liệu định hướng, kiến trúc và kiểm thử** của dự án **CTIN Smart WiFi Marketing (SWM)** sau đợt **First-Principles Reset / Clean-Slate Rebuild** (`2026-12-16`). Bộ này thay thế hoàn toàn tài liệu PoC cũ (`01..05` phiên bản PoC 6–8 tuần).
 
-Bộ tài liệu này được lập làm **cơ sở thống nhất trước khi triển khai mã nguồn** trên repository, bảo đảm mảng phần mềm (`Nginx + FastAPI Portal + PostgreSQL` trên Linux VM qua Docker Compose, tích hợp tùy chọn `RADIUS`) bám sát ranh giới PoC, chống trượt phạm vi (*scope creep*) và đáp ứng đầy đủ tiêu chí nghiệm thu trên phần cứng thật (**HPE Networking Instant On Access Point AP22**).
-
----
-
-## Tài liệu nguồn tham chiếu
-
-| STT | Tài liệu nguồn | Phạm vi sử dụng trong bộ Planning |
-| :---: | :--- | :--- |
-| 1 | `CTIN_SmartWiFi_V1_Kickoff_PoC.pptx` (13 slide) | **Nguồn tham chiếu định hướng PoC:** Mục tiêu nghiên cứu, mô hình triển khai Lab VM, luồng captive portal, kế hoạch 6–8 tuần, phân công RACI, hồ sơ bàn giao và tiêu chí nghiệm thu `3/3` OS trên phần cứng thật. *(Cập nhật chuẩn hóa phần cứng PoC: dùng **HPE Networking Instant On Access Point AP22** qua adapter `hpe_instant_on`, kèm `mock` chỉ dùng nội bộ dev/test).* |
-| 2 | `Wifi Marketing solution for store_sent.pdf` (IWIFI PRO / Minh Anh MK / S-wifi, 35 trang) | **Nguồn tham chiếu mô hình thương mại & kiến trúc quy mô lớn:** Tham khảo kiến trúc 5 module (`CMS / Delivery / Analytics / RADIUS / NMS`), tách cổng `HTTPS 443` và `RADIUS 1812/1813`, quy trình triển khai 5 bước (`Brief -> Test Lab -> Test Small size -> Test Regional -> Connection`), mô hình kinh doanh `License` (100.000 VNĐ/AP/tháng) / `White-label` và quy trình phát hành UAT/Rollback. **Chỉ dùng để chuẩn hóa dữ liệu lót đường MVP và báo cáo đề xuất cho Chủ dự án / Reviewer tổng (PO), không mở rộng phạm vi PoC.** |
-| 3 | `Docs for Research/` & `README/WMP_SRS_v1.0/` trên Google Drive (`CTIN_SmartWiFi_Network_Fundamentals_and_AP22_Flow.md`, `RFC 2865`, `RFC 2866`, `RFC 8908`, `RFC 8910`; `README/WMP_SRS_v1.0/` [16 `.xlsx` + `WMP_SRS_v1.0_Structure_and_Summary.md`]) | **Chuẩn giao thức, nền tảng mạng AP22 & Baseline định hướng MVP:** Chuẩn hóa giao thức RADIUS Auth/Accounting (`UDP 1812/1813`: `Start`/`Interim-Update`/`Stop`, `Acct-Session-Id`), Captive Portal API (`RFC 8908`), DHCP Option 114 / IPv6 RA Option 37 (`RFC 8910`) và nền tảng 6 cơ chế mạng cho AP22; cùng bộ **`WMP_SRS_v1.0`** (1 `SL_SRS-WMP` + 15 `FL_SRS`, v1.0 `08/12/2026`, `Draft for review`, `Reviewer/Confirm: TBD`, `TBD-01..TBD-07`) tại `README/WMP_SRS_v1.0/` và bản chỉ mục `README/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md` làm **baseline định hướng Platform/MVP (chỉ đọc, không mở rộng phạm vi PoC)**. |
-| 4 | `Reports/CTIN_AP22_4_Component_Flow.png`, `Reports/Report_08.12.26.md` & `Reports/Report_09.12.26.S.md` | **Sơ đồ luồng & báo cáo tiến độ:** Sơ đồ luồng 4 thành phần / 4 chặng / 13 bước trên AP22; báo cáo chuẩn hóa AP22 (`Report_08.12.26.md`) và **báo cáo bổ sung ngày 09/12/2026 (`Report_09.12.26.S.md` — kế thừa `Report_09.12.26.md`, rà soát repo, chỉ mục `WMP_SRS_v1.0`, nhánh `integration/poc-core` và trạng thái Review #1)** *(lưu ý: `Reports/Report_07.12.26.md` là bản lưu lịch sử ngày 07/12 trước khi chuẩn hóa AP22)*. |
-| 5 | `README/PROJECT_CONTEXT.md` & `Hướng Dẫn Thiết Lập Môi Trường & Làm Việc Với CTIN-Smart-WiFi.md` | **Ngữ cảnh sống & hướng dẫn vận hành Lab VM:** Tài liệu ngữ cảnh dự án sống và hướng dẫn thiết lập/vận hành máy ảo Lab Ubuntu (`ubuntu-docker-lab`). |
+| Thuộc tính | Giá trị |
+| :--- | :--- |
+| **Phiên bản bộ tài liệu** | `v2.0` — `Active Baseline` |
+| **Quyền quyết định** | Project Owner / Researcher (PO) — Reviewer duy nhất |
+| **Nguồn quyết định** | `Brainstorm-SWM.md` (10 quyết định `A1..A6`, `B1..B4`) + Stack Option 1 + Git Option B |
+| **Phạm vi hiện tại** | Lab: `CP1` → `CP2` → `CP3 (5 live + 3 schema-ready)` → `CP-ADV` (định hướng) |
 
 ---
 
-## Mục lục tài liệu
+## 1. Tổng quan First-Principles Reset & Nguồn đối chiếu
 
-| Tài liệu | Nội dung trọng tâm | Trạng thái |
+Mọi quyết định được xác lập lại từ đầu qua phiên phản biện `/grill-me`. Các nguồn dưới đây **chỉ để đối chiếu, không bất biến**:
+
+| Nguồn | Vai trò đối chiếu |
+| :--- | :--- |
+| `Brainstorm-SWM.md` (Google Drive `SmartWifiMarketing/README/`) | **Nguồn quyết định chính** của bộ Planning này |
+| `Wifi Marketing solution for store_sent.pdf` | Tham khảo mô hình thương mại, 5 module, quy trình triển khai 5 bước |
+| `CTIN_SmartWiFi_V1_Kickoff_PoC.pptx` | Tham khảo đề cương PoC cũ (đã được thay thế bởi lộ trình CP1→CP3) |
+| `WMP_SRS_v1.0` (16 file `.xlsx`, *Draft for review*) | Tham khảo chuẩn nghiệp vụ/NFR; kế thừa nguyên tắc đã xác nhận lại |
+
+> Mã nguồn PoC cũ (`app/`, `tests/`, `nginx/`...) **không** là baseline của bộ tài liệu này.
+
+---
+
+## 2. Bản đồ đọc tài liệu theo vai trò
+
+| Vai trò | Đọc trước | Sau đó |
 | :--- | :--- | :--- |
-| [01-poc-roadmap-and-raci.md](./01-poc-roadmap-and-raci.md) | Điều kiện khởi động (Entry Gate với AP22 thật), ranh giới In-scope vs Out-of-scope, lộ trình chi tiết 4 chặng (Tuần 1–8), bảng phân vai RACI (Chủ dự án / Reviewer tổng duy nhất; Anh Nam hỗ trợ & cố vấn Network), 3 cổng dừng REVIEW bắt buộc (khởi tạo code sau Review #1) và danh mục bàn giao PoC. | Review #1 Approved (15/12/2026) — Active PoC Baseline |
-| [02-architecture-and-data-model.md](./02-architecture-and-data-model.md) | Sơ đồ kiến trúc PoC trên AP22 & nhánh `--profile radius`, sequence diagram luồng cấp/chặn Internet Fail-Closed, ranh giới Control/Data Plane, PostgreSQL Schema (4 bảng cốt lõi + event model lót đường MVP), Threat Model PoC và định hướng MVP. | Review #1 Approved (15/12/2026) — Active PoC Baseline |
-| [03-adapter-contract.md](./03-adapter-contract.md) | Đặc tả giao diện `VendorAdapter` chuẩn hóa trong FastAPI (giữ nguyên contract & zero vendor branching), mô hình dữ liệu trao đổi, đặc tả chi tiết cho `hpe_instant_on` (**HPE Networking Instant On Access Point AP22**) và `mock` (dev/test only), cùng mẫu Ma trận hỗ trợ & giới hạn thiết bị. | Review #1 Approved (15/12/2026) — Active PoC Baseline |
-| [04-test-matrix-and-acceptance.md](./04-test-matrix-and-acceptance.md) | Mẫu Inventory thiết bị/lab AP22 (thông số thực tế & phê duyệt của Chủ dự án / Reviewer tổng; tham vấn Cố vấn Network khi gặp đặc thù hạ tầng), ma trận ca kiểm thử (`3/3` OS trên AP22 thật, multi-project, Fail-Closed, cách ly Guest VLAN/mạng nội bộ, tái lập README), quy trình đối chiếu log (`UTC ±5s`, `Acct-Session-Id`) & ẩn dữ liệu, và checklist nghiệm thu cứng cho Chủ dự án / Reviewer tổng (PO). | Review #1 Approved (15/12/2026) — Active PoC Baseline |
-| [05-assumptions-and-open-questions.md](./05-assumptions-and-open-questions.md) | Bảng theo dõi các hạng mục cần xác minh trên lab AP22 & Chủ dự án / Reviewer tổng phê duyệt (ưu tiên trình phương án chuẩn tự xử lý; chỉ tham vấn Anh Nam — Hỗ trợ & Cố vấn Network khi gặp đặc thù hạ tầng mạng), câu hỏi chiến lược MVP và Risk Register. | Review #1 Approved (15/12/2026) — Active PoC Baseline |
-
-> **Phạm vi bao phủ của 5 tệp `Planning/` (giữ cấu trúc tối giản, không tách tệp `06` trước Review #1):**
-> - Ranh giới tiến hóa từ PoC -> MVP đối chiếu `WMP_SRS_v1.0` đã được lồng gọn đúng vai trò tại `01` (scope & đề xuất MVP W6), `02` (5 module & ánh xạ thực thể dữ liệu), `03` (ánh xạ 6 hàm PoC -> 12 hàm SDK `FL_SRS-ADP`) và `05` (phân bổ `TBD-01..07` & 4 câu hỏi chiến lược MVP), đồng hành cùng tệp chỉ mục `README/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md` trên Drive.
-> - Quy trình đối chiếu log `UTC ±5s` & 5 bước redaction đã nằm trong `04` (phần thao tác Lab VM đã có tại `Hướng Dẫn Thiết Lập Môi Trường & Làm Việc Với CTIN-Smart-WiFi.md` trên Drive). Runbook triển khai/rollback AP22 thật chỉ tách thành tài liệu bàn giao ở Tuần 3–6 sau khi xác minh xong `A-02`, `A-05`, `A-06` tại lab.
-
-> **Cập nhật trạng thái nhánh & cổng duyệt (15/12/2026):** **Review #1 đã được Chủ dự án / Reviewer tổng (PO) phê duyệt và đóng hoàn toàn (`A-01`, `A-03`, `A-04`)** — nhánh `integration/poc-core` (`106/106` `pytest` passed trên SQLite cục bộ) đã được hợp nhất vào **`main`** và gắn tag **`v0.1.0-poc`**; đồng thời **chốt nhân sự `1 Dev` và kích hoạt chính thức Entry Gate từ 15/12/2026** (PO đã nắm toàn quyền SSH/Docker trên `ubuntu-docker-lab` và Admin trên HPE Instant On Cloud Portal). Nhánh chuẩn bị hiện tại **`feat/portal-url-lab-readiness`** hoàn thiện runbook và script kiểm tra `Portal URL` (`https://<portal-domain>/portal`) để chạy E2E trên `ubuntu-docker-lab` (`PostgreSQL 16 + Nginx TLS 443`) và đối chiếu phần đặc thù hạ tầng lab với Cố vấn Network (Anh Nam) trước khi mở khóa `hpe_instant_on`. Kết quả trên `mock` chỉ phục vụ phát triển/kiểm thử cục bộ và **không thay thế** Gate `3/3` OS trên **HPE Networking Instant On AP22** thật.
+| **PO / Lãnh đạo** | [01](./01-enterprise-architecture-and-roadmap.md) → [08](./08-architecture-decision-records.md) | [09](./09-risks-assumptions-and-open-items.md), [06](./06-lab-test-matrix-and-acceptance.md) §6 |
+| **Architect** | [02](./02-system-architecture.md) → [08](./08-architecture-decision-records.md) | [04](./04-hardware-abstraction-and-adapter-spec.md), [05](./05-data-and-analytics-model.md) |
+| **Dev** | [03](./03-system-design-document.md) → [05](./05-data-and-analytics-model.md) | [04](./04-hardware-abstraction-and-adapter-spec.md), [06](./06-lab-test-matrix-and-acceptance.md) |
+| **Network** | [02](./02-system-architecture.md) §4–5 → [07](./07-snapshot-rollback-and-recovery-strategy.md) | [04](./04-hardware-abstraction-and-adapter-spec.md) §3, [09](./09-risks-assumptions-and-open-items.md) §2 |
+| **QA** | [06](./06-lab-test-matrix-and-acceptance.md) | [03](./03-system-design-document.md), [05](./05-data-and-analytics-model.md) |
 
 ---
 
-## Cơ chế quản trị, Cấp bậc quyết định & Nguyên tắc cập nhật tài liệu
+## 3. Mục lục tài liệu
 
-1. **Toàn quyền quyết định & Reviewer tổng duy nhất:** **Chủ dự án / Reviewer tổng (PO)** giữ toàn quyền quyết định cuối cùng và là **Reviewer tổng duy nhất** của dự án. Mọi thay đổi về **phạm vi PoC**, **phương thức AAA trên AP22**, **hợp nhất/triển khai mã nguồn lên `main` (`integration/poc-core`, `feat/poc-scaffold`, `feat/db-schema-and-adapter-contract`, `app/`, `tests/`, `nginx/`, `docker-compose.yml`) hoặc gắn tag `v0.1.0-poc`**, kích hoạt **Tuần 7–8 (Dự phòng)** và nghiệm thu PoC đều phải được **Chủ dự án / Reviewer tổng (PO)** trực tiếp xác nhận và phê duyệt.
-2. **Cổng dừng bắt buộc tại mọi điểm REVIEW:** Tại tất cả các mốc/phần **REVIEW** (`Review #1`, `Review #2`, `Review #3` và các lượt review tuần/trung gian), agent và nhóm hỗ trợ **bắt buộc phải dừng và chờ Chủ dự án / Reviewer tổng xác nhận trực tiếp trước khi thực thi các phần tiếp theo** (trừ khi Chủ dự án chỉ định rõ bằng văn bản/lệnh cho phép tự chạy tiếp).
-3. **Vai trò Hỗ trợ & Cố vấn mảng Network (Anh Nam) & Nguyên tắc ưu tiên tự xử lý:** **Anh Nam** giữ vai trò **Hỗ trợ & Cố vấn mảng Network** và giải đáp thắc mắc kỹ thuật. Chỉ đặt câu hỏi hoặc nhờ anh Nam xác nhận khi gặp các vấn đề đặc thù/thực tế hạ tầng mạng không thể tự quyết (như topology nội bộ, quy hoạch Guest VLAN/Firewall/ACL thực tế, thông số runtime/AAA/Walled Garden/log trên lab AP22 thật, hoặc rollback thiết bị mạng). Với mọi phần có thể tự xử lý hoặc đề xuất phương án chuẩn (phần mềm, script kiểm thử, cấu hình mẫu, tổng hợp phương án kỹ thuật), phải chuẩn bị và trình bày rõ phương án để **Chủ dự án / Reviewer tổng tự duyệt và xử lý**.
-4. Không chỉnh sửa các tài liệu nguồn gốc bất biến trên Google Drive `CTIN/` (`CTIN_SmartWiFi_V1_Kickoff_PoC.pptx`, `Wifi Marketing solution for store_sent.pdf`, các tệp RFC PDF và 16 tệp `.xlsx` trong `README/WMP_SRS_v1.0/`) khi chưa có phê duyệt của Chủ dự án / Reviewer tổng (PO). Các tài liệu ngữ cảnh sống (`README/PROJECT_CONTEXT.md`), hướng dẫn môi trường và báo cáo tiến độ trên Drive được cập nhật đồng bộ theo trạng thái mới nhất của repository và lab.
-5. Không lưu `.env`, mật khẩu thật, API key, token, thông tin định danh cá nhân (PII) hay địa chỉ MAC/IP thật của thiết bị khách vào bất kỳ tài liệu hoặc commit nào trong repository. Toàn bộ ví dụ cấu hình dự án và thiết bị đều sử dụng dữ liệu giả lập.
+| # | Tài liệu | Nội dung trọng tâm | Trạng thái |
+| :-: | :--- | :--- | :---: |
+| 01 | [01-enterprise-architecture-and-roadmap.md](./01-enterprise-architecture-and-roadmap.md) | Bối cảnh, mô hình kinh doanh, Capability Map, lộ trình CP1→CP-ADV, quy trình 5 bước, RACI | Active v2.0 |
+| 02 | [02-system-architecture.md](./02-system-architecture.md) | Kiến trúc 3 tầng, 5 bất biến, 7 module, topology, Threat Model, NFR | Active v2.0 |
+| 03 | [03-system-design-document.md](./03-system-design-document.md) | Tech Stack, state machine, CP2 Dual-Track + JSON Schema, CP3, API, bảo mật ứng dụng | Active v2.0 |
+| 04 | [04-hardware-abstraction-and-adapter-spec.md](./04-hardware-abstraction-and-adapter-spec.md) | Adapter Tier 1/2, hồ sơ AP22, Mock, Gateway Proxy, đa hãng | Active v2.0 |
+| 05 | [05-data-and-analytics-model.md](./05-data-and-analytics-model.md) | Canonical Model 18 bảng, định danh 2 tầng, PII/Consent, KPI | Active v2.0 |
+| 06 | [06-lab-test-matrix-and-acceptance.md](./06-lab-test-matrix-and-acceptance.md) | Inventory, `TC-CP1/2/3`, đối soát log, Redaction, Sign-off | Active v2.0 |
+| 07 | [07-snapshot-rollback-and-recovery-strategy.md](./07-snapshot-rollback-and-recovery-strategy.md) | Snapshot, Rollback < 15 phút, sự cố Fail-Closed, RPO/RTO | Active v2.0 |
+| 08 | [08-architecture-decision-records.md](./08-architecture-decision-records.md) | `ADR-001..012` | Active v2.0 |
+| 09 | [09-risks-assumptions-and-open-items.md](./09-risks-assumptions-and-open-items.md) | `R-01..10`, `A-LAB-01..06`, `TBD-01..07`, checklist Small Size | Active (sống) |
+
+---
+
+## 4. Quy ước, Vệ sinh bảo mật & Cổng dừng
+
+### 4.1. Quy ước đặt tên & thuật ngữ
+- Tài liệu: `NN-kebab-case.md` (tiếng Việt, thuật ngữ kỹ thuật giữ nguyên tiếng Anh).
+- Mã: `SWM-PLN-NN`; ADR `ADR-NNN`; rủi ro `R-NN`; mở hạ tầng `A-LAB-NN`; test `TC-CPx-NN`.
+- DB/Python: `snake_case`; Enum: `UPPER_SNAKE`; thời gian lưu **UTC**.
+- Thuật ngữ cố định: `Data Plane`, `Control Plane`, `VendorAdapter` (Tier 1/Tier 2), `Capability Matrix`, `Canonical Domain Model`, `portal_attempts`, `network_sessions`, `Device Visits`, `Returning Lead`.
+
+### 4.2. Vệ sinh bảo mật repo
+- **Không** lưu: `.env`, mật khẩu, API key, shared secret RADIUS, token, khóa mã hóa, PII, MAC/Serial/IP/VLAN/hostname nội bộ thật.
+- Dùng placeholder: `<lab-ip>`, `<guest-vlan-id>`, `<portal-domain>`, `<ap22-mgmt-ip>`, `A8:BA:25:XX:XX:XX`, `09***123`.
+- Chạy checklist Redaction ([06](./06-lab-test-matrix-and-acceptance.md) §5.2) trước mỗi commit chứa bằng chứng.
+
+### 4.3. Cơ chế cổng dừng của PO
+1. PO là **Reviewer duy nhất**; mọi thay đổi phạm vi, ADR, Adapter Tier 2, hay chuyển Checkpoint cần PO xác nhận.
+2. Tại mỗi **cổng nghiệm thu** ([06](./06-lab-test-matrix-and-acceptance.md) §6) và trước khi `merge`/`tag`, agent/Dev **dừng và chờ PO**.
+3. **Cố vấn Network** chỉ được tham vấn cho đặc thù hạ tầng (VLAN/DNS/ACL/log AP22); phần còn lại Dev chuẩn bị phương án để PO tự duyệt.
+4. Thay đổi bộ tài liệu này sau `v2.0` phải đồng bộ **toàn bộ** file liên quan và ghi lại bằng ADR mới khi ảnh hưởng quyết định kiến trúc.
