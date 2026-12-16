@@ -45,7 +45,7 @@
 
 ## 3. Ánh xạ `TBD-01..TBD-07` của `WMP_SRS_v1.0`
 
-| TBD | Nội dung (theo `SL_SRS-WMP`) | Cách xử lý trong bộ Planning | Trạng thái |
+| TBD | Nội dung (theo [SL_SRS-WMP](./docs/WMP_SRS_v1.0/20261208-SL_SRS-WMP-v1.0.xlsx)) | Cách xử lý trong bộ Planning | Trạng thái |
 | :--- | :--- | :--- | :---: |
 | **TBD-01** | Quy mô tải/tenant/AP | Mục tiêu Lab (1 tenant/1 AP); NFR `02` §6; chốt khi có số đo Small Size | Hoãn tới Pilot |
 | **TBD-02** | Danh mục vendor/model/firmware/access method | AP22 đã quan sát (`04` §3); các hãng khác `UNKNOWN` (`04` §6) | Một phần |
@@ -55,7 +55,7 @@
 | **TBD-06** | Ưu tiên phase / role matrix / quota / rate limit | Phase = Checkpoint (`01` §4); RBAC cơ bản CP3; rate limit ở `03` §6 | Một phần |
 | **TBD-07** | SDK runtime/signing/sandbox/schema vật lý | Schema vật lý: `05`; Adapter in-process (Python); signing/sandbox: CP-ADV | Một phần |
 
-> Ghi chú đối chiếu: `WMP_SRS_v1.0` vẫn ở trạng thái *Draft for review*; bộ Planning này **không** coi nó là bất biến và chỉ kế thừa các nguyên tắc đã được xác nhận lại (Fail-Closed, Capability Truth, Consent tách mục đích, UTC, không đồng nhất MAC với con người).
+> Ghi chú đối chiếu: [WMP_SRS_v1.0](./docs/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md) vẫn ở trạng thái *Draft for review*; bộ Planning này **không** coi nó là bất biến và chỉ kế thừa các nguyên tắc đã được xác nhận lại (Fail-Closed, Capability Truth, Consent tách mục đích, UTC, không đồng nhất MAC với con người).
 
 ---
 

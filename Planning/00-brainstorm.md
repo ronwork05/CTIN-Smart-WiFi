@@ -2,14 +2,18 @@
 
 | Thuộc tính | Giá trị |
 | :--- | :--- |
+| **Mã tài liệu** | `SWM-PLN-00` |
 | **Dự án** | CTIN Smart WiFi Marketing (`SWM`) |
 | **Vai trò quyết định** | Project Owner / Researcher (Toàn quyền quyết định) |
 | **Vai trò đồng hành** | Principal Solution Architect & Product Strategist |
 | **Ngày lập** | `2026-12-16` |
 | **Trạng thái** | `Đã duyệt` |
 | **Chiến lược khởi tạo** | **Clean-Slate Rebuild (First-Principles Reset)** — Thiết kế và xây mới từ con số 0 |
+| **Tài liệu liên quan** | [README](./README.md) · [01](./01-enterprise-architecture-and-roadmap.md) · [02](./02-system-architecture.md) · [03](./03-system-design-document.md) · [04](./04-hardware-abstraction-and-adapter-spec.md) · [05](./05-data-and-analytics-model.md) · [08](./08-architecture-decision-records.md) |
 
-> **Nguyên tắc đối chiếu tài liệu đầu vào:** Các tài liệu tham khảo tại `SmartWifiMarketing/README/` gồm `Wifi Marketing solution for store_sent.pdf` (giải pháp thương mại tham khảo), `CTIN_SmartWiFi_V1_Kickoff_PoC.pptx` (đề cương PoC cũ) và `WMP_SRS_v1.0` (16 tệp `.xlsx` trạng thái *Draft for review*) chỉ dùng để đối chiếu bối cảnh và xác định mâu thuẫn, **không được coi là bất biến**. Mọi quyết định trong tài liệu này được xác lập lại từ nguyên lý gốc qua phiên phản biện `/grill-me`.
+> **Cập nhật đồng bộ Giai đoạn 3:** Tech Stack (mục `A5`) đã được chính thức chốt theo **Stack Option 1** tại [03-system-design-document.md](./03-system-design-document.md) và [08-architecture-decision-records.md](./08-architecture-decision-records.md) (`ADR-011`, `ADR-012`).
+
+> **Nguyên tắc đối chiếu tài liệu đầu vào:** Các tài liệu tham khảo tại [docs/](./docs/) (đồng bộ từ Google Drive `SmartWifiMarketing/README/`) gồm [Wifi Marketing solution for store_sent.pdf](./docs/Wifi%20Marketing%20solution%20for%20store_sent.pdf) (giải pháp thương mại tham khảo), [CTIN_SmartWiFi_V1_Kickoff_PoC.pptx](./docs/CTIN_SmartWiFi_V1_Kickoff_PoC.pptx) (đề cương PoC cũ) và [WMP_SRS_v1.0](./docs/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md) (16 tệp `.xlsx` trạng thái *Draft for review* trong [docs/WMP_SRS_v1.0/](./docs/WMP_SRS_v1.0/)) chỉ dùng để đối chiếu bối cảnh và xác định mâu thuẫn, **không được coi là bất biến**. Mọi quyết định trong tài liệu này được xác lập lại từ nguyên lý gốc qua phiên phản biện `/grill-me`.
 
 ---
 

@@ -5,7 +5,7 @@
 | **Mã tài liệu** | `SWM-PLN-02` |
 | **Đối tượng đọc chính** | Architect, Dev, Network |
 | **Trạng thái** | `Active Baseline v2.0` (lập `2026-12-16`) |
-| **Liên quan** | [01](./01-enterprise-architecture-and-roadmap.md) · [03](./03-system-design-document.md) · [04](./04-hardware-abstraction-and-adapter-spec.md) · [05](./05-data-and-analytics-model.md) · [07](./07-snapshot-rollback-and-recovery-strategy.md) · [08](./08-architecture-decision-records.md) |
+| **Liên quan** | [00](./00-brainstorm.md) · [01](./01-enterprise-architecture-and-roadmap.md) · [03](./03-system-design-document.md) · [04](./04-hardware-abstraction-and-adapter-spec.md) · [05](./05-data-and-analytics-model.md) · [07](./07-snapshot-rollback-and-recovery-strategy.md) · [08](./08-architecture-decision-records.md) |
 
 ---
 

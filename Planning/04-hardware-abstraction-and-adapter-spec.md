@@ -229,7 +229,7 @@ flowchart LR
 
 ## 6. Blueprint mở rộng đa hãng & Ma trận Capability dự kiến
 
-> **Cảnh báo:** Các ô dưới là **giả thuyết cần kiểm chứng** (`UNKNOWN` cho tới khi có test thật theo `CAT-BR-04`: `SUPPORTED` bắt buộc có bằng chứng).
+> **Cảnh báo:** Các ô dưới là **giả thuyết cần kiểm chứng** (`UNKNOWN` cho tới khi có test thật theo [CAT-BR-04](./docs/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md): `SUPPORTED` bắt buộc có bằng chứng).
 
 | Hãng / Nền tảng | Captive Portal ngoài | RADIUS Auth/Acct | API quản trị (Tier 2) | CoA/Disconnect | Ghi chú |
 | :--- | :---: | :---: | :---: | :---: | :--- |

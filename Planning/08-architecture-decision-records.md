@@ -5,7 +5,7 @@
 | **Mã tài liệu** | `SWM-PLN-08` |
 | **Đối tượng đọc chính** | Architect, Dev, PO |
 | **Trạng thái** | `Active Baseline v2.0` (lập `2026-12-16`) |
-| **Nguồn** | Phiên `/grill-me` (10 quyết định `A1..A6`, `B1..B4`) + 2 quyết định giai đoạn Planning (Stack Option 1, Git Option B) |
+| **Nguồn** | [00-brainstorm.md](./00-brainstorm.md) (10 quyết định `A1..A6`, `B1..B4` từ phiên `/grill-me`) + 2 quyết định giai đoạn Planning (Stack Option 1, Git Option B) |
 | **Quy ước** | Mỗi ADR bất biến sau khi `Accepted`; thay đổi bằng ADR mới ghi `Supersedes` |
 
 ## Mục lục tổng hợp
@@ -31,11 +31,11 @@
 ## ADR-001 — Clean-Slate Rebuild & First-Principles Reset
 
 - **Status:** Accepted · **Date:** 2026-12-16
-- **Context:** Bộ tài liệu và mã nguồn PoC cũ (6–8 tuần) được viết cho phạm vi hẹp (1 trang Đồng ý/Từ chối, không PII, không CMS/Analytics UI) với schema `projects`, `deployment_sites`, `portal_sessions`, `audit_events`. Mục tiêu mới (CP1→CP3→Advanced) khác về phạm vi, mô hình dữ liệu và kiến trúc. Ba tài liệu tham khảo (PDF thương mại, Kickoff PPTX, `WMP_SRS_v1.0`) mâu thuẫn nhau về mô hình kinh doanh và phạm vi.
+- **Context:** Bộ tài liệu và mã nguồn PoC cũ (6–8 tuần) được viết cho phạm vi hẹp (1 trang Đồng ý/Từ chối, không PII, không CMS/Analytics UI) với schema `projects`, `deployment_sites`, `portal_sessions`, `audit_events`. Mục tiêu mới (CP1→CP3→Advanced) khác về phạm vi, mô hình dữ liệu và kiến trúc. Ba tài liệu tham khảo ([PDF thương mại](./docs/Wifi%20Marketing%20solution%20for%20store_sent.pdf), [Kickoff PPTX](./docs/CTIN_SmartWiFi_V1_Kickoff_PoC.pptx), [WMP_SRS_v1.0](./docs/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md)) mâu thuẫn nhau về mô hình kinh doanh và phạm vi.
 - **Options:** (A) Mở rộng dần PoC cũ; (B) Xây mới từ đầu, dùng PoC như tham khảo; (C) Fork PoC rồi refactor mạnh.
 - **Decision:** **(B)** — thiết kế lại từ nguyên lý gốc; tài liệu tham khảo chỉ để đối chiếu. Mã PoC cũ **không** là baseline; chỉ tái sử dụng có chọn lọc (ví dụ ý tưởng script TLS/CA, kịch bản kiểm thử) sau khi PO duyệt.
 - **Consequences:** (+) Không nợ kỹ thuật từ schema/phạm vi cũ; thuật ngữ nhất quán. (−) Chi phí dựng lại; cần kỷ luật để không mất bài học thực nghiệm (đã ghi vào `04` §3).
-- **Cross-refs:** [01](./01-enterprise-architecture-and-roadmap.md), [05](./05-data-and-analytics-model.md); thay thế tên bảng `projects`/`deployment_sites` bằng Canonical Model (`ADR-010`).
+- **Cross-refs:** [00](./00-brainstorm.md), [01](./01-enterprise-architecture-and-roadmap.md), [05](./05-data-and-analytics-model.md); thay thế tên bảng `projects`/`deployment_sites` bằng Canonical Model (`ADR-010`).
 
 <a id="adr-002"></a>
 ## ADR-002 — Managed Service-First trên lõi Multi-Tenant (`A1`)

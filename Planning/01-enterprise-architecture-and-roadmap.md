@@ -5,8 +5,8 @@
 | **Mã tài liệu** | `SWM-PLN-01` |
 | **Đối tượng đọc chính** | PO / Lãnh đạo, PM, BA, Architect |
 | **Trạng thái** | `Active Baseline v2.0 — Clean-Slate Rebuild` (lập ngày `2026-12-16`) |
-| **Nguồn quyết định** | `Brainstorm-SWM.md` (`A1..A6`, `B1..B4`), đã được PO duyệt |
-| **Tài liệu liên quan** | [02](./02-system-architecture.md) · [03](./03-system-design-document.md) · [04](./04-hardware-abstraction-and-adapter-spec.md) · [05](./05-data-and-analytics-model.md) · [06](./06-lab-test-matrix-and-acceptance.md) · [08](./08-architecture-decision-records.md) · [09](./09-risks-assumptions-and-open-items.md) |
+| **Nguồn quyết định** | [00-brainstorm.md](./00-brainstorm.md) (`A1..A6`, `B1..B4`), đã được PO duyệt |
+| **Tài liệu liên quan** | [00](./00-brainstorm.md) · [02](./02-system-architecture.md) · [03](./03-system-design-document.md) · [04](./04-hardware-abstraction-and-adapter-spec.md) · [05](./05-data-and-analytics-model.md) · [06](./06-lab-test-matrix-and-acceptance.md) · [08](./08-architecture-decision-records.md) · [09](./09-risks-assumptions-and-open-items.md) |
 
 ---
 

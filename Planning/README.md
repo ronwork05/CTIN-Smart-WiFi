@@ -6,7 +6,7 @@ Thư mục `Planning/` là **bộ tài liệu định hướng, kiến trúc và
 | :--- | :--- |
 | **Phiên bản bộ tài liệu** | `v2.0` — `Active Baseline` |
 | **Quyền quyết định** | Project Owner / Researcher (PO) — Reviewer duy nhất |
-| **Nguồn quyết định** | `Brainstorm-SWM.md` (10 quyết định `A1..A6`, `B1..B4`) + Stack Option 1 + Git Option B |
+| **Nguồn quyết định** | [00-brainstorm.md](./00-brainstorm.md) (10 quyết định `A1..A6`, `B1..B4`) + Stack Option 1 + Git Option B |
 | **Phạm vi hiện tại** | Lab: `CP1` → `CP2` → `CP3 (5 live + 3 schema-ready)` → `CP-ADV` (định hướng) |
 
 ---
@@ -17,10 +17,10 @@ Mọi quyết định được xác lập lại từ đầu qua phiên phản bi
 
 | Nguồn | Vai trò đối chiếu |
 | :--- | :--- |
-| `Brainstorm-SWM.md` (Google Drive `SmartWifiMarketing/README/`) | **Nguồn quyết định chính** của bộ Planning này |
-| `Wifi Marketing solution for store_sent.pdf` | Tham khảo mô hình thương mại, 5 module, quy trình triển khai 5 bước |
-| `CTIN_SmartWiFi_V1_Kickoff_PoC.pptx` | Tham khảo đề cương PoC cũ (đã được thay thế bởi lộ trình CP1→CP3) |
-| `WMP_SRS_v1.0` (16 file `.xlsx`, *Draft for review*) | Tham khảo chuẩn nghiệp vụ/NFR; kế thừa nguyên tắc đã xác nhận lại |
+| [00-brainstorm.md](./00-brainstorm.md) (đồng bộ từ `Brainstorm-SWM.md` trên Drive) | **Nguồn quyết định chính** (đã duyệt) của bộ Planning này |
+| [Wifi Marketing solution for store_sent.pdf](./docs/Wifi%20Marketing%20solution%20for%20store_sent.pdf) | Tham khảo mô hình thương mại, 5 module, quy trình triển khai 5 bước |
+| [CTIN_SmartWiFi_V1_Kickoff_PoC.pptx](./docs/CTIN_SmartWiFi_V1_Kickoff_PoC.pptx) | Tham khảo đề cương PoC cũ (đã được thay thế bởi lộ trình CP1→CP3) |
+| [WMP_SRS_v1.0](./docs/WMP_SRS_v1.0/) (16 file `.xlsx` + [chỉ mục tóm tắt](./docs/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md)) | Tham khảo chuẩn nghiệp vụ/NFR (*Draft for review*); kế thừa nguyên tắc đã xác nhận lại |
 
 > Mã nguồn PoC cũ (`app/`, `tests/`, `nginx/`...) **không** là baseline của bộ tài liệu này.
 
@@ -30,8 +30,8 @@ Mọi quyết định được xác lập lại từ đầu qua phiên phản bi
 
 | Vai trò | Đọc trước | Sau đó |
 | :--- | :--- | :--- |
-| **PO / Lãnh đạo** | [01](./01-enterprise-architecture-and-roadmap.md) → [08](./08-architecture-decision-records.md) | [09](./09-risks-assumptions-and-open-items.md), [06](./06-lab-test-matrix-and-acceptance.md) §6 |
-| **Architect** | [02](./02-system-architecture.md) → [08](./08-architecture-decision-records.md) | [04](./04-hardware-abstraction-and-adapter-spec.md), [05](./05-data-and-analytics-model.md) |
+| **PO / Lãnh đạo** | [00](./00-brainstorm.md) → [01](./01-enterprise-architecture-and-roadmap.md) → [08](./08-architecture-decision-records.md) | [09](./09-risks-assumptions-and-open-items.md), [06](./06-lab-test-matrix-and-acceptance.md) §6 |
+| **Architect** | [00](./00-brainstorm.md) → [02](./02-system-architecture.md) → [08](./08-architecture-decision-records.md) | [04](./04-hardware-abstraction-and-adapter-spec.md), [05](./05-data-and-analytics-model.md) |
 | **Dev** | [03](./03-system-design-document.md) → [05](./05-data-and-analytics-model.md) | [04](./04-hardware-abstraction-and-adapter-spec.md), [06](./06-lab-test-matrix-and-acceptance.md) |
 | **Network** | [02](./02-system-architecture.md) §4–5 → [07](./07-snapshot-rollback-and-recovery-strategy.md) | [04](./04-hardware-abstraction-and-adapter-spec.md) §3, [09](./09-risks-assumptions-and-open-items.md) §2 |
 | **QA** | [06](./06-lab-test-matrix-and-acceptance.md) | [03](./03-system-design-document.md), [05](./05-data-and-analytics-model.md) |
@@ -42,6 +42,7 @@ Mọi quyết định được xác lập lại từ đầu qua phiên phản bi
 
 | # | Tài liệu | Nội dung trọng tâm | Trạng thái |
 | :-: | :--- | :--- | :---: |
+| 00 | [00-brainstorm.md](./00-brainstorm.md) | Kết quả phiên phản biện `/grill-me`: 10 quyết định kiến trúc (`A1..A6`, `B1..B4`), kiến trúc logic & lộ trình nền tảng | Approved (Baseline) |
 | 01 | [01-enterprise-architecture-and-roadmap.md](./01-enterprise-architecture-and-roadmap.md) | Bối cảnh, mô hình kinh doanh, Capability Map, lộ trình CP1→CP-ADV, quy trình 5 bước, RACI | Active v2.0 |
 | 02 | [02-system-architecture.md](./02-system-architecture.md) | Kiến trúc 3 tầng, 5 bất biến, 7 module, topology, Threat Model, NFR | Active v2.0 |
 | 03 | [03-system-design-document.md](./03-system-design-document.md) | Tech Stack, state machine, CP2 Dual-Track + JSON Schema, CP3, API, bảo mật ứng dụng | Active v2.0 |
@@ -51,6 +52,13 @@ Mọi quyết định được xác lập lại từ đầu qua phiên phản bi
 | 07 | [07-snapshot-rollback-and-recovery-strategy.md](./07-snapshot-rollback-and-recovery-strategy.md) | Snapshot, Rollback < 15 phút, sự cố Fail-Closed, RPO/RTO | Active v2.0 |
 | 08 | [08-architecture-decision-records.md](./08-architecture-decision-records.md) | `ADR-001..012` | Active v2.0 |
 | 09 | [09-risks-assumptions-and-open-items.md](./09-risks-assumptions-and-open-items.md) | `R-01..10`, `A-LAB-01..06`, `TBD-01..07`, checklist Small Size | Active (sống) |
+
+### 3.1. Kho tài liệu tham khảo gốc (`docs/` — chỉ đọc, không phải baseline)
+
+Các tệp tham khảo đồng bộ từ Google Drive được lưu nguyên trạng tại [docs/](./docs/) để đối chiếu lịch sử:
+- [docs/Wifi Marketing solution for store_sent.pdf](./docs/Wifi%20Marketing%20solution%20for%20store_sent.pdf) — giải pháp thương mại tham khảo (*iWiFi Pro*).
+- [docs/CTIN_SmartWiFi_V1_Kickoff_PoC.pptx](./docs/CTIN_SmartWiFi_V1_Kickoff_PoC.pptx) — đề cương PoC ban đầu.
+- [docs/WMP_SRS_v1.0/](./docs/WMP_SRS_v1.0/) — bộ 16 đặc tả `.xlsx` (*Draft for review*) và bản tổng hợp [WMP_SRS_v1.0_Structure_and_Summary.md](./docs/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md).
 
 ---
 
