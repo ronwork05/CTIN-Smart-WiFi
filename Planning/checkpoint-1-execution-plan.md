@@ -9,7 +9,7 @@
 | **Mốc đích** | **Checkpoint 1 (CP1)** — *Hardware-First & Multi-Vendor Foundation* (`B1` / `ADR-007`) |
 | **Cổng dừng & Phê duyệt** | **PO / Researcher** — Reviewer duy nhất ([Planning/README.md](./README.md) §4.3, [06](./06-lab-test-matrix-and-acceptance.md) §6.1) |
 
-> **Progress Summary:** `Tổng số task: 27` | `Done: 0` | `In Progress: 0` | `Todo: 27` | `Nhóm hiện tại: Nhóm 1`
+> **Progress Summary:** `Tổng số task: 27` | `Done: 2` | `In Progress: 1` | `Todo: 24` | `Nhóm hiện tại: Nhóm 1`
 
 > **Nguyên tắc vệ sinh bảo mật:** Tài liệu này chỉ sử dụng placeholder chuẩn (`<lab-ip>`, `<guest-vlan-id>`, `<portal-domain>`, `<ap22-mgmt-ip>`, `<core-uplink>`, `A8:BA:25:XX:XX:XX`, `09***123`). Tuyệt đối **không** ghi `.env`, mật khẩu, API key, shared secret RADIUS, token, khóa mã hóa, PII hay IP/MAC/VLAN/hostname/Serial nội bộ thật vào file này ([Planning/README.md](./README.md) §4.2, [06](./06-lab-test-matrix-and-acceptance.md) §5.2).
 
@@ -240,9 +240,9 @@ Theo [Planning/README.md](./README.md) §4.3, [01](./01-enterprise-architecture-
 
 | ID | Tên task | Hạng mục | Ưu tiên | Nhóm độc lập | Trạng thái | Ngày cập nhật | Ghi chú / Bằng chứng |
 | :--- | :--- | :--- | :-: | :-: | :-: | :-: | :--- |
-| **CP1-01** | Chốt `A-LAB-01..06` & tạo `infra/.env.example` | `INFRA` | P0 | Nhóm 1 | `Todo` | — | Chờ chốt `A-LAB-01..06` (PO + Network); cập nhật `09` §2 |
-| **CP1-02** | Khung Backend (`FastAPI`), `config.py` & `core/` (log UTC, redaction, crypto) | `CORE-DB` | P0 | Nhóm 1 | `Todo` | — | `pytest`, `ruff`, `mypy` cho `core/` |
-| **CP1-03** | Nginx Edge TLS 443 (`503` Fail-Closed), `gen_lab_ca.sh` & mẫu Snapshot `S1..S4` | `INFRA` | P0 | Nhóm 1 | `Todo` | — | `nginx -t`, mẫu `S1..S4` |
+| **CP1-01** | Chốt `A-LAB-01..06` & tạo `infra/.env.example` | `INFRA` | P0 | Nhóm 1 | `In Progress` | `2026-12-17` | Đã tạo `infra/.env.example` (đồng bộ `SWM_*` & `portal.crt/.key`), `infra/lab-profile.template.md`, cập nhật `09` §2 (`A-LAB-02/03/04` Closed); **Ngoại lệ PO (§7 bước 5, 2026-12-17):** đầu vào `CP1-01` đủ mở khóa Nhóm 2, tiếp tục chốt `A-LAB-01` (`Open`) & `A-LAB-05` (`In Progress`) trước `CP1-15` và xác minh `A-LAB-06` tại `CP1-17` |
+| **CP1-02** | Khung Backend (`FastAPI`), `config.py` & `core/` (log UTC, redaction, crypto) | `CORE-DB` | P0 | Nhóm 1 | `Done` | `2026-12-17` | `pytest` 15/15 passed; `ruff check` (`backend/` & root) & `ruff format --check` pass (9 files); `mypy --strict` 0 issues (9 files, `.venv`); `.env.example` ↔ `Settings.from_env` khớp |
+| **CP1-03** | Nginx Edge TLS 443 (`503` Fail-Closed), `gen_lab_ca.sh` & mẫu Snapshot `S1..S4` | `INFRA` | P0 | Nhóm 1 | `Done` | `2026-12-17` | Hoàn thiện `infra/nginx/**` (sửa `/503-fail-closed.html`), `gen_lab_ca.sh` (`bash -n` & `--dry-run` pass, LF sạch), `snapshot-s1-s4-templates.md`; `nginx -t` pass trên `nginx:1.27-alpine` (Lab VM Ubuntu) |
 | **CP1-04** | SQLAlchemy ORM + Alembic `m001_cp1_foundation` (10 bảng CP1 + seed) | `CORE-DB` | P0 | Nhóm 2 | `Todo` | — | `upgrade → downgrade → upgrade` pass (`ADR-010`) |
 | **CP1-05** | Contract `VendorAdapter` Tier 1/2, Capability Matrix, Registry & Contract Tests | `ADAPTER` | P0 | Nhóm 2 | `Todo` | — | Bộ contract tests (`ADR-003`, `INV-3`, `INV-5`) |
 | **CP1-06** | Cấu hình `FreeRADIUS 3.x` (`rlm_sql` Fail-Closed) & `docker-compose.yml` | `PORTAL-AAA` | P0 | Nhóm 2 | `Todo` | — | `docker compose config` & `freeradius -XC` pass |
