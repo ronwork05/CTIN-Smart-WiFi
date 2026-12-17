@@ -951,7 +951,7 @@ def test_live_cross_tenant_fks_tenant_code_immutability_and_radius_reader() -> N
                 await conn.execute(text(f"SELECT count(*) FROM {allowed_table}"))
 
         for forbidden_table in ("audit_logs", "analytics_events"):
-            with pytest.raises(DBAPIError):
+            with pytest.raises(DBAPIError, match="permission denied"):
                 async with db.engine.begin() as conn:
                     await conn.execute(text("SET LOCAL ROLE swm_radius_reader"))
                     await conn.execute(text(f"SELECT count(*) FROM {forbidden_table}"))

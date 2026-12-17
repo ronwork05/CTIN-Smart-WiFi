@@ -37,6 +37,7 @@ BEGIN
         CREATE ROLE swm_radius_reader NOLOGIN;
     END IF;
 END $$;
+GRANT USAGE ON SCHEMA public TO swm_radius_reader;
 
 SELECT format(
     'DO $$ BEGIN

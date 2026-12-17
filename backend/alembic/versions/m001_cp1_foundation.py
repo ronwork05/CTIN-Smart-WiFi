@@ -798,6 +798,7 @@ def upgrade() -> None:
         _ddl(
             "DO $$ BEGIN "
             "IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'swm_radius_reader') THEN "
+            "GRANT USAGE ON SCHEMA public TO swm_radius_reader; "
             "GRANT SELECT ON TABLE portal_attempts, network_sessions, campaign_revisions "
             "TO swm_radius_reader; "
             "END IF; END $$"
