@@ -60,6 +60,7 @@ class Settings(BaseModel):
     database_url: SecretStr
     app_secret_key: SecretStr
     mac_hash_pepper: SecretStr
+    mac_hash_key_version: str = Field(default="v1", min_length=1, max_length=32)
     pii_encryption_key: SecretStr
     pii_encryption_key_version: str = Field(default="v1", min_length=1, max_length=32)
 
@@ -75,6 +76,9 @@ class Settings(BaseModel):
 
     @model_validator(mode="after")
     def _validate_security_posture(self) -> Settings:
+        stripped_mac_ver = self.mac_hash_key_version.strip()
+        if not stripped_mac_ver or ":" in stripped_mac_ver:
+            raise ValueError("mac_hash_key_version must be non-empty and must not contain ':'.")
         raw_pii_key = self.pii_encryption_key.get_secret_value().strip()
         try:
             decoded_pii_key = base64.urlsafe_b64decode(raw_pii_key.encode("ascii"))
@@ -143,6 +147,7 @@ class Settings(BaseModel):
             database_url=_require_or_dev_default("SWM_DATABASE_URL", _DEV_DATABASE_URL),
             app_secret_key=_require_or_dev_default("SWM_APP_SECRET_KEY", _DEV_APP_SECRET_KEY),
             mac_hash_pepper=_require_or_dev_default("SWM_MAC_HASH_PEPPER", _DEV_MAC_HASH_PEPPER),
+            mac_hash_key_version=source.get("SWM_MAC_HASH_KEY_VERSION", "v1").strip() or "v1",
             pii_encryption_key=_require_or_dev_default("SWM_PII_ENCRYPTION_KEY", _DEV_PII_KEY_B64),
             pii_encryption_key_version=source.get("SWM_PII_KEY_VERSION", "v1").strip() or "v1",
             attempt_token_ttl_seconds=int(source.get("SWM_ATTEMPT_TOKEN_TTL_SECONDS", "300")),
