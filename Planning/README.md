@@ -52,6 +52,7 @@ Mọi quyết định được xác lập lại từ đầu qua phiên phản bi
 | 07 | [07-snapshot-rollback-and-recovery-strategy.md](./07-snapshot-rollback-and-recovery-strategy.md) | Snapshot, Rollback < 15 phút, sự cố Fail-Closed, RPO/RTO | Active v2.0 |
 | 08 | [08-architecture-decision-records.md](./08-architecture-decision-records.md) | `ADR-001..012` | Active v2.0 |
 | 09 | [09-risks-assumptions-and-open-items.md](./09-risks-assumptions-and-open-items.md) | `R-01..10`, `A-LAB-01..06`, `TBD-01..07`, checklist Small Size | Active (sống) |
+| CP1 | [checkpoint-1-execution-plan.md](./checkpoint-1-execution-plan.md) | Kế hoạch triển khai thực thi Checkpoint 1 theo 9 nhóm (27 task), tracking & cổng duyệt PO | Active v1.0 |
 
 ### 3.1. Kho tài liệu tham khảo gốc (`docs/` — chỉ đọc, không phải baseline)
 
