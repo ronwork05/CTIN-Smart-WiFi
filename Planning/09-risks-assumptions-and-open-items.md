@@ -30,16 +30,16 @@
 
 ## 2. Giả định Hạ tầng Mạng Lab còn mở (`A-LAB-01..06`)
 
-> Giá trị thật **không** đưa vào repo. Mỗi mục cần được **PO chốt**, và **tham vấn Cố vấn Network** chỉ khi liên quan đặc thù hạ tầng.
+> Giá trị thật **không** đưa vào repo (chỉ lưu tại `infra/.env` cục bộ và bản sao của [lab-profile.template.md](../infra/lab-profile.template.md) **ngoài repo**). Mỗi mục cần được **PO chốt**, và **tham vấn Cố vấn Network** chỉ khi liên quan đặc thù hạ tầng. Cập nhật theo task `CP1-01` (`2026-12-17`). **Ngoại lệ PO (§7 bước 5 của [checkpoint-1-execution-plan.md](./checkpoint-1-execution-plan.md), `2026-12-17`):** cho phép mở khóa Nhóm 2 trên nền `CP1-01` hiện có trong lúc tiếp tục chốt `A-LAB-01`/`A-LAB-05` trước `CP1-15` và xác minh `A-LAB-06` tại `CP1-17`.
 
-| ID | Hạng mục | Mô tả / Việc cần chốt | Trạng thái | Người chốt |
-| :--- | :--- | :--- | :---: | :---: |
-| **A-LAB-01** | `<guest-vlan-id>` | VLAN Guest tagged cho 2 SSID; cô lập khỏi LAN | Open | PO + Cố vấn Network |
-| **A-LAB-02** | `<lab-ip>` | IP tĩnh Lab VM (Bridged Adapter, tách Guest VLAN) | Open | PO |
-| **A-LAB-03** | `<portal-domain>` | DNS nội bộ Lab (`A` → `<lab-ip>`) cho Portal; ảnh hưởng CNA/cert | Open | PO |
-| **A-LAB-04** | TLS | **Local Lab Root CA** (cài trên 3 OS) vs Let's Encrypt DNS-01 (tùy chọn); tác động tới CNA trên từng OS | Open | PO |
-| **A-LAB-05** | Firewall ACL 2 lớp + `UDP 1812/1813` | Chỉ mở `TCP 443` tới `<lab-ip>`; chặn LAN/SSH/PG/IP quản trị; `1812/1813` chỉ giữa `<ap22-mgmt-ip>` ↔ `<lab-ip>` | Open | PO + Cố vấn Network |
-| **A-LAB-06** | Hành vi/Log Cloud Portal | Định dạng + múi giờ log Cloud Portal; **Private Network Mode**; hỗ trợ CoA/Disconnect (`UNKNOWN` tại [04](./04-hardware-abstraction-and-adapter-spec.md)) | Open | PO + Cố vấn Network |
+| ID | Hạng mục | Mô tả / Việc cần chốt | Trạng thái | Người chốt | Biến tham chiếu & Ghi chú `CP1-01` |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| **A-LAB-01** | `<guest-vlan-id>` | VLAN Guest tagged cho 2 SSID; cô lập khỏi LAN | `Open (Tạm AP-NAT trên AP22; chờ trunk Tagged VLAN thật cho Gate CP1)` | PO + Cố vấn Network | `GUEST_VLAN_ID` trong [infra/.env.example](../infra/.env.example); tạm chạy AP-NAT + Restricted tới `<lab-ip>`, chuyển sang Tagged VLAN trước Gate CP1 |
+| **A-LAB-02** | `<lab-ip>` | IP tĩnh Lab VM (Bridged Adapter, tách Guest VLAN) | `Closed (lưu ngoài repo — 2026-12-17)` | PO | `LAB_VM_IP` trong [infra/.env.example](../infra/.env.example); giá trị thật lưu ngoài repo |
+| **A-LAB-03** | `<portal-domain>` | DNS nội bộ Lab (`A` → `<lab-ip>`) cho Portal; ảnh hưởng CNA/cert | `Closed (lưu ngoài repo — 2026-12-17)` | PO | `PORTAL_DOMAIN`, `PORTAL_BASE_URL` trong [infra/.env.example](../infra/.env.example); đã dựng DNS nội bộ (`dnsmasq`) trên Lab VM (`<lab-ip>:53`) và gán làm Static Primary DNS cho 2 SSID Lab |
+| **A-LAB-04** | TLS | **Local Lab Root CA** (cài trên 3 OS) vs Let's Encrypt DNS-01 (tùy chọn); tác động tới CNA trên từng OS | `Closed (lưu ngoài repo — 2026-12-17)` | PO | Chọn `local-lab-ca`; `TLS_MODE`, `TLS_CERT_PATH`, `TLS_KEY_PATH` |
+| **A-LAB-05** | Firewall ACL 2 lớp + `UDP 1812/1813` | Chỉ mở `TCP 443` tới `<lab-ip>`; chặn LAN/SSH/PG/IP quản trị; `1812/1813` chỉ giữa `<ap22-mgmt-ip>` ↔ `<lab-ip>` | `In Progress (Đã xong Lớp 1 trên AP22; chờ DHCP Reservation & ACL Lớp 2)` | PO + Cố vấn Network | `AP22_MGMT_IP`, `RADIUS_CLIENT_IP`; đã cấu hình Guest Portal External, RADIUS Profile (bật `Message-Authenticator`) & 2 SSID `Restricted` tới `<lab-ip>` |
+| **A-LAB-06** | Hành vi/Log Cloud Portal | Định dạng + múi giờ log Cloud Portal; **Private Network Mode**; hỗ trợ CoA/Disconnect (`UNKNOWN` tại [04](./04-hardware-abstraction-and-adapter-spec.md)) | `In Progress (Đã khảo sát UI/Wizard 2026-12-17; chờ xác minh payload/export tại CP1-17)` | PO + Cố vấn Network | UI Cloud Portal hiển thị giờ site `(GMT+07:00)` `AM/PM` không giây, không Syslog (có `Events → Export`), không có nút Private Network Mode riêng, không có RADIUS CoA/Interim/Session-Timeout trong Wizard |
 
 ---
 
