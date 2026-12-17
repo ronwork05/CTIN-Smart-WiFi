@@ -1,96 +1,44 @@
-# CTIN-Smart-WiFi
+# CTIN Smart WiFi Marketing (SWM)
 
-**CTIN Smart WiFi V1.0 (PoC)** — Giải pháp WiFi Marketing cho thuê theo dự án.
-
-> **Trạng thái hiện tại (cập nhật 15/12/2026):** **Review #1 Passed & Đã đóng hoàn toàn (`A-01`, `A-03`, `A-04`) — nhánh `feat/portal-url-lab-readiness` (`114/114` `pytest`, `11/11` `verify_portal_url.sh --cacert` E2E trên `ubuntu-docker-lab`) đã được PO duyệt hợp nhất (`--no-ff`) vào `main`** (tag baseline giữ nguyên `v0.1.0-poc`, chưa gắn tag mới; `1 Dev`, Entry Gate kích hoạt từ `15/12/2026`). Trên phần cứng thật, **HPE Networking Instant On AP22** (`S/N: CNTGKPP0G4`, SKU `R4W02A`) đã online trên **HPE Instant On Cloud Portal** với **firmware runtime `3.4.2.0`**, uplink qua **`CTIN-HCM-CORE.ctin.vn`**, cấu hình Guest Portal **`Type: External`**; tuy nhiên `HpeInstantOnAdapter` vẫn giữ **Fail-Closed stub `503`** và toàn bộ thông số mạng/VLAN/DNS/TLS/Walled Garden/AAA/query params redirect giữ **`TBD / Pending Lab (Tham vấn Cố vấn Network nếu cần; Chủ dự án duyệt)`** cho tới khi đo thực tế trên AP22. *(Hạ tầng `ubuntu-docker-lab`: `Ubuntu 26.04.1 LTS`, `4 vCPU`, `3.3 GiB RAM`, `48 GB Disk`, Python `3.14.4` + `~/.venv`, Docker `29.10.1`, Compose `v5.8.1`, `Etc/UTC` + `NTP synchronized: yes`).*
+Nền tảng **CTIN Smart WiFi Marketing (SWM)** — khởi tạo lại từ đầu (**Clean-Slate Rebuild / First-Principles Reset**, `Active Baseline v2.0`, ngày `2026-12-16`). Mã nguồn PoC v1.0 cũ đã được dọn sạch khỏi nhánh `main` để sẵn sàng triển khai mới từ **Checkpoint 1 (CP1)**.
 
 ---
 
-## 1. Mục tiêu & Phần cứng mục tiêu PoC
+## 1. Nguồn chuẩn duy nhất (`Planning/`)
 
-- **Phần cứng thật & Nền tảng quản trị mục tiêu:** **HPE Networking Instant On Access Point AP22** (`vendor_code`: `hpe_instant_on`), quản lý tập trung qua **HPE Instant On Cloud Portal**.
-  - Yêu cầu Gate nghiệm thu phần cứng: Đạt **`3/3` hệ điều hành (`iOS`, `Android`, `Windows`)** trên **Instant On AP22 thật**, hoàn tất kịch bản đa dự án, Fail-Closed, cô lập mạng nội bộ và đối chiếu log.
-- **Adapter phát triển/kiểm thử nội bộ:** **`mock`** — chỉ phục vụ phát triển giao diện, kiểm thử hồi quy state machine và kiểm tra bảo mật bằng `pytest` ở local/CI; **không tính** vào Gate nghiệm thu phần cứng.
+Mọi quyết định sản phẩm, kiến trúc, mô hình dữ liệu và tiêu chí nghiệm thu đều lấy từ bộ tài liệu tại [Planning/README.md](./Planning/README.md):
 
----
-
-## 2. Kiến trúc & Nguyên tắc bảo mật cốt lõi
-
-- **Topology & Stack dự kiến (Linux VM):**
-  - **Nginx (`HTTPS 443`):** Reverse proxy kết thúc TLS (`TLS 1.2/1.3`), chuyển tiếp `X-Forwarded-For` và `X-Request-ID`, đặt `proxy_redirect off` và `proxy_intercept_errors on` (trả `503` Fail-Closed).
-  - **FastAPI Portal:** Tầng điều khiển lõi tích hợp qua giao diện `VendorAdapter` 6 phương thức chuẩn (`capabilities()`, `parse_entry_request()`, `validate_grant_target()`, `build_grant_action()`, `build_decline_action()`, `extract_reconciliation_keys()`) — **tuyệt đối không có `if vendor == ...` trong FastAPI**.
-  - **PostgreSQL (`postgres:16-alpine` trên `internal_db_net` với `internal: true`):** Cô lập hoàn toàn trên mạng nội bộ Docker (tách biệt với `edge_net`), không publish port ra ngoài host VM; lưu 4 bảng cốt lõi (`projects`, `deployment_sites`, `portal_sessions`, `audit_events`).
-  - **FreeRADIUS (tùy chọn `--profile radius`):** Lắng nghe `UDP 1812` (Auth, `RFC 2865`) và `UDP 1813` (Accounting `Start`/`Interim-Update`/`Stop`, `RFC 2866`), tách biệt hoàn toàn khỏi Guest VLAN và chỉ mở cho mạng quản trị AP22/lab khi cấu hình RADIUS được xác minh & PO duyệt.
-- **Multi-tenant phía máy chủ:** Resolve `(project_id, site_id)` từ bảng `deployment_sites` cho 2 cấu hình dự án mẫu giả lập (`proj-demo-a` / `site-a-lab-01`, `proj-demo-b` / `site-b-lab-02`); không tin tham số định danh do trình duyệt gửi.
-- **Chống Open Redirect:** Đích cấp quyền bắt buộc dùng scheme `https` và thuộc danh sách trắng `allowed_grant_hosts` của từng site (kiểm tra ở cả Adapter và Defense-in-depth trong `PortalService`).
-- **State Machine, Chống Replay nguyên tử & Event Model:** Vòng đời `portal_sessions.status` (`INIT`, `CONSENTED`, `DECLINED`, `GRANT_INITIATED`, `EXPIRED`, `ERROR`) với `session_token` dùng một lần được cập nhật nguyên tử trong PostgreSQL bằng `UPDATE ... WHERE status = 'INIT' AND expires_at > NOW()`; bảng `audit_events.event_type` chuẩn hóa (`IMPRESSION`, `CLICK` lót đường MVP CTR, `CONSENT`, `DECLINE`, `GRANT_INITIATED`, `EXPIRED`, `ERROR`).
-- **Fail-Closed & Cô lập mạng:** Từ chối, hết hạn, tham số sai, vi phạm whitelist hoặc sự cố Portal/DB/AAA đều trả lỗi an toàn (`400`/`403`/`503`), **không redirect cấp quyền** và giữ chặn Internet (yêu cầu tắt Fail-Open/Bypass trên AP22). Guest VLAN bị cô lập hoàn toàn khỏi mạng nội bộ CTIN.
-- **Đối chiếu log:** Đồng bộ thời gian hệ thống chuẩn **UTC (`±5s`)**; khớp `session_id`, `client_mac_hash`/`client_mac`, `ap_mac`, `timestamp_utc` và `Acct-Session-Id` (nếu bật RADIUS Accounting).
-
----
-
-## 3. Tài liệu quy hoạch (`Planning/`)
-
-| Tài liệu | Nội dung |
+| Tài liệu | Nội dung trọng tâm |
 | :--- | :--- |
-| [Planning/README.md](./Planning/README.md) | Tổng quan bộ đặc tả, tài liệu tham chiếu & nguyên tắc cập nhật |
-| [01-poc-roadmap-and-raci.md](./Planning/01-poc-roadmap-and-raci.md) | Entry Gate (AP22 thật), phạm vi In/Out-of-scope, lộ trình 4 chặng (Tuần 1–8), RACI & tiêu chí bàn giao |
-| [02-architecture-and-data-model.md](./Planning/02-architecture-and-data-model.md) | Kiến trúc Control/Data Plane, sequence diagram Fail-Closed, Schema PostgreSQL & Threat Model |
-| [03-adapter-contract.md](./Planning/03-adapter-contract.md) | Hợp đồng `VendorAdapter`, đặc tả `hpe_instant_on` (AP22) & `mock` (dev-only), Ma trận hỗ trợ |
-| [04-test-matrix-and-acceptance.md](./Planning/04-test-matrix-and-acceptance.md) | Lab Inventory AP22, Test Matrix `TC-A..E`, đối chiếu log `UTC ±5s`, redaction & checklist PO |
-| [05-assumptions-and-open-questions.md](./Planning/05-assumptions-and-open-questions.md) | Các hạng mục chờ xác minh thực tế trên lab AP22 & PO duyệt, câu hỏi MVP & Risk Register |
+| [Planning/README.md](./Planning/README.md) | Tổng quan bộ tài liệu `v2.0`, quy ước thuật ngữ, vệ sinh bảo mật & cổng dừng PO |
+| [00-brainstorm.md](./Planning/00-brainstorm.md) | Kết quả phiên phản biện `/grill-me`: 10 quyết định kiến trúc (`A1..A6`, `B1..B4`) |
+| [01-enterprise-architecture-and-roadmap.md](./Planning/01-enterprise-architecture-and-roadmap.md) | Bối cảnh kinh doanh, Business Capability Map, lộ trình `CP1 → CP2 → CP3 → CP-ADV`, RACI |
+| [02-system-architecture.md](./Planning/02-system-architecture.md) | Kiến trúc 3 tầng, 5 bất biến (`INV-1..5`), 7 module phần mềm, Topology & Threat Model |
+| [03-system-design-document.md](./Planning/03-system-design-document.md) | Tech Stack (`Stack Option 1`), cấu trúc Modular Monolith, State Machine, API & bảo mật |
+| [04-hardware-abstraction-and-adapter-spec.md](./Planning/04-hardware-abstraction-and-adapter-spec.md) | Hợp đồng `VendorAdapter` Tier 1/2, Capability Matrix, hồ sơ AP22, Mock & Gateway Proxy |
+| [05-data-and-analytics-model.md](./Planning/05-data-and-analytics-model.md) | Canonical Domain Model (18 bảng / 6 nhóm miền), định danh 2 tầng, PII/Consent & KPI |
+| [06-lab-test-matrix-and-acceptance.md](./Planning/06-lab-test-matrix-and-acceptance.md) | Inventory Lab, Test Suite `TC-CP1/2/3`, đối soát log `UTC ±5s`, Redaction & Sign-off |
+| [07-snapshot-rollback-and-recovery-strategy.md](./Planning/07-snapshot-rollback-and-recovery-strategy.md) | Chiến lược Snapshot `S1..S4`, Rollback `< 15 phút`, xử lý sự cố Fail-Closed |
+| [08-architecture-decision-records.md](./Planning/08-architecture-decision-records.md) | Nhật ký quyết định kiến trúc `ADR-001..ADR-012` |
+| [09-risks-assumptions-and-open-items.md](./Planning/09-risks-assumptions-and-open-items.md) | Sổ rủi ro `R-01..10`, giả định Lab `A-LAB-01..06`, `TBD-01..07`, checklist sang Small Size |
 
-> **Tài liệu đồng hành trên Google Drive (`CTIN/`):**
-> - `README/PROJECT_CONTEXT.md` *(tài liệu ngữ cảnh sống của dự án)* & `Hướng Dẫn Thiết Lập Môi Trường & Làm Việc Với CTIN-Smart-WiFi.md`
-> - `Docs for Research/CTIN_SmartWiFi_Network_Fundamentals_and_AP22_Flow.md` + chuẩn tham chiếu `RFC 2865`, `RFC 2866`, `RFC 8908`, `RFC 8910`
-> - `README/WMP_SRS_v1.0/` *(16 file `.xlsx`: `20261208-SL_SRS-WMP-v1.0.xlsx` + 15 `FL_SRS`, v1.0 `08/12/2026`, `Draft for review`, chỉ đọc — baseline định hướng Platform/MVP)* & `README/WMP_SRS_v1.0/WMP_SRS_v1.0_Structure_and_Summary.md` *(bản chỉ mục & đối chiếu PoC vs. MVP)*
-> - `Reports/CTIN_AP22_4_Component_Flow.png` *(sơ đồ 4 thành phần / 4 chặng / 13 bước)*, `Reports/Report_08.12.26.md` *(mốc chuẩn hóa AP22 ngày 08/12)* & `Reports/Report_09.12.26.S.md` *(báo cáo bổ sung ngày 09/12/2026 — kế thừa `Report_09.12.26.md`, rà soát repo, chỉ mục `WMP_SRS_v1.0`, nhánh `integration/poc-core` & trạng thái Review #1)*
-
----
-
-## 4. Trạng thái nhánh & Lộ trình triển khai sau Review #1
-
-Tính đến ngày **15/12/2026**, Review #1 đã đóng hoàn toàn (`A-01`, `A-03`, `A-04`) và nhánh `feat/portal-url-lab-readiness` sau khi pass **11/11 bước `verify_portal_url.sh --cacert`** trên `ubuntu-docker-lab` đã được PO duyệt hợp nhất (`--no-ff`) vào **`main`** (giữ nguyên tag `v0.1.0-poc` làm baseline trước khi đấu AP22 thật):
-
-| Nhánh / Tag | Commit / Mốc | Phạm vi hiện có | Kết quả kiểm chứng | Trạng thái quản trị |
-| :--- | :---: | :--- | :--- | :--- |
-| `main` (baseline `v0.1.0-poc`) | *PO Approved 15/12* | Đã hợp nhất `integration/poc-core` + `feat/portal-url-lab-readiness` (`app/`, `tests/`, `nginx/`, `docker-compose.yml`, `Dockerfile --no-access-log`, `scripts/`, `docs/`, `Planning/`) | `pytest -v`: **114/114 passed** + **11/11 E2E Local CA** trên `ubuntu-docker-lab` *(không thay thế Gate AP22)* | **Active Baseline — Sẵn sàng cấu hình & đo AP22 thật** (`hpe_instant_on` vẫn giữ stub `503`) |
-| `feat/portal-url-lab-readiness` *(đã gộp lên `main`)* | `15/12/2026` | Chuẩn hóa LF, `--no-access-log`, Local Lab Root CA ([gen_lab_local_ca.sh](./scripts/gen_lab_local_ca.sh)), E2E `--cacert` ([verify_portal_url.sh](./scripts/verify_portal_url.sh)), runbook [lab-portal-url-and-ap22-checklist.md](./docs/lab-portal-url-and-ap22-checklist.md) | `pytest -v`: **114/114 passed** · `verify_portal_url.sh`: **11/11 PASS** | Đã hợp nhất (`--no-ff`) vào `main` |
-| `integration/poc-core` *(đã gộp lên `main`)* | `50b975b` | Nhánh tích hợp hợp nhất `feat/poc-scaffold` (`ac6dffd`) & `feat/db-schema-and-adapter-contract` (`cc69917`) | `pytest -v`: **106/106 passed** | Đã hợp nhất vào `main` (`v0.1.0-poc`) |
-
-### Lộ trình kiểm chứng ngay trên `ubuntu-docker-lab` & Tích hợp AP22 thật
-
-1. **Dựng & kiểm chứng E2E trên `ubuntu-docker-lab` (`TC-E01`, `TC-E02`):** Lưu ý `Dockerfile` sử dụng `python:3.12-slim` trong khi host `ubuntu-docker-lab` đang dùng Python `3.14.4` — mọi kiểm thử tái lập chạy qua Docker Compose để bảo đảm runtime đồng nhất, đồng thời thực thi kiểm thử E2E trên container **PostgreSQL 16 (tự chạy `001_schema.sql` & `002_seed_demo.sql`) + Nginx TLS 443 + FastAPI** với `APP_ENV=lab` và `MAC_HASH_SECRET` hợp lệ theo [docs/lab-portal-url-and-ap22-checklist.md](./docs/lab-portal-url-and-ap22-checklist.md) và [scripts/verify_portal_url.sh](./scripts/verify_portal_url.sh).
-2. **Tham vấn hạ tầng lab cùng Cố vấn Network — Anh Nam (`A-02`, `A-05`, `A-06`):** Chốt các thông số đặc thù hạ tầng mạng lab không thể tự quyết (FQDN/IP `<portal-domain>`, chứng chỉ TLS tin cậy cho CNA `iOS`/`Android`/`Windows`, danh sách `Allowed Domains` (Walled Garden), cô lập Guest VLAN) để Chủ dự án tự duyệt và thực thi bắt tham số redirect thực tế trên **HPE Networking Instant On AP22** (`CNTGKPP0G4`, firmware `3.4.2.0`, `Type: External`).
-3. **Tích hợp phần cứng thật (`hpe_instant_on`):** Chỉ triển khai `HpeInstantOnAdapter` (và `--profile radius` nếu chốt Nhánh A) sau khi thu thập đầy đủ thông số `lab-verified` trên AP22 và được PO phê duyệt.
-
-Cấu trúc thư mục chính của repository:
-
-- `app/` — FastAPI core (`routers/`, `services/`, `logging_config.py`), PostgreSQL DDL/repository/state machine (`db/`), `VendorAdapter` (`hpe_instant_on`, `mock`)
-- `tests/` — Bộ kiểm thử tự động `pytest` (state machine nguyên tử, Open Redirect/Fail-Closed, AST zero vendor branching, readiness Nginx/Compose/scripts, `mock` adapter & mô phỏng mở rộng đa hãng)
-- `nginx/` — Cấu hình Nginx TLS reverse proxy (`HTTPS 443`)
-- `docs/` & `scripts/` — Runbook & Phiếu đối chiếu lab AP22 ([lab-portal-url-and-ap22-checklist.md](./docs/lab-portal-url-and-ap22-checklist.md)), script tạo cert smoke-test SAN ([gen_lab_tls_cert.sh](./scripts/gen_lab_tls_cert.sh)) và script kiểm tra `Portal URL` ([verify_portal_url.sh](./scripts/verify_portal_url.sh))
-- `docker-compose.yml` — Khởi chạy `nginx`, `fastapi-portal`, `postgres` (`internal_db_net`) và profile tùy chọn `--profile radius`
-
-Các lệnh kiểm chứng tiêu chuẩn trên Ubuntu Lab VM (`ubuntu-docker-lab`):
-
-```bash
-# Kiểm tra đồng bộ đồng hồ UTC cho đối chiếu log (±5s)
-timedatectl status   # Kỳ vọng: Time zone: Etc/UTC, NTP service: active, System clock synchronized: yes
-
-# Chạy unit/integration test tự động (state machine, Fail-Closed, Open Redirect, mock adapter)
-pytest
-
-# Dựng stack, kiểm tra Portal URL (HTTPS 443) và dừng stack
-docker compose up -d --build
-./scripts/verify_portal_url.sh --domain <portal-domain> --ip <lab-ip> --insecure   # smoke-test với self-signed cert
-docker compose down
-```
+> **Lưu ý:** Kho [Planning/docs/](./Planning/docs/) chỉ lưu tài liệu tham khảo lịch sử ở trạng thái *chỉ đọc*, **không** phải baseline thiết kế.
 
 ---
 
-## 5. Quy tắc bảo mật & Quản trị tài liệu
+## 2. Kiến trúc mục tiêu & Lộ trình
 
-- **Tuyệt đối không commit** file `.env`, secret, API key, RADIUS shared secret, token, dữ liệu PII hoặc địa chỉ MAC thật của người dùng/thiết bị cá nhân lên repository.
-- **Quản trị nhánh & nghiệm thu:** Mọi thay đổi mới phải phát triển trên nhánh riêng, chạy pass `pytest` / E2E và qua rà soát trước khi hợp nhất vào `main` (chỉ gắn tag mới khi được PO phê duyệt); kết quả `pytest` trên `mock` chỉ xác minh logic phần mềm cục bộ và **không thay thế** Gate `3/3` OS trên **HPE Networking Instant On AP22** thật.
-- Mọi ảnh chụp, log và bằng chứng đối chiếu trước khi chia sẻ phải đi qua quy trình ẩn dữ liệu (**redaction**) tại [Planning/04-test-matrix-and-acceptance.md](./Planning/04-test-matrix-and-acceptance.md).
+- **Kiến trúc phần mềm (`ADR-011`, `ADR-012`, SDD §1.1–1.2):** **Modular Monolith** gồm `swm/backend/` (`Python 3.12+`, `FastAPI`, `Pydantic v2`, `SQLAlchemy 2.0 async`, `Alembic`, Portal SSR `Jinja2 + HTMX`), `admin-ui/` (`TypeScript`, `Next.js`, `Tailwind CSS`), `infra/` (`Docker Compose`, `Nginx`, `FreeRADIUS 3.x`, scripts), `tests/` và `Planning/`.
+- **Mô hình dữ liệu & Phạm vi (`ADR-006`, `ADR-010`):** Thống nhất **18 bảng Canonical Domain Model** (kích hoạt dần qua Alembic `m001..m003`); tập trung **WiFi Marketing Core** (Captive Portal Fail-Closed, Ad Delivery, Lead & Consent Capture, Analytics & KPI, e-Voucher cơ bản) kết hợp **Integration Hooks** (`source_channel`, Webhook, Export).
+- **Lộ trình triển khai:**
+  1. **CP1 (Hardware-First):** `VendorAdapter` Tier 1 + Capability Matrix, E2E thật trên `HPE Instant On AP22` (`3/3` OS `iOS`/`Android`/`Windows`), RADIUS Auth/Accounting (`UDP 1812/1813`), Fail-Closed, cô lập Guest VLAN, đối soát `UTC ±5s` & Snapshot Rollback.
+  2. **CP2 (Dual-Track):** Nhịp `2a` Fast-Spike HTML (`SWM-DemoBasic`, `SWM-DemoAdvanced`) → Nhịp `2b` Config-Driven JSON Schema Engine (`portal_flow_config`), tách biệt `ACCESS_TERMS` và `MARKETING` Consent, mã hóa PII at-rest.
+  3. **CP3 Lab (Connect Marketing):** 5 module live (`Ads`, `Traffic`, `New vs Returning` 2 tầng, `Lead CRM`, `Campaign & KPI`) + 3 module schema/API-ready (`Geo`, `Source Campaign`, `e-Voucher/Outbox`).
+  4. **CP-ADV:** AI Smart Targeting, No-Code Page Builder, Multi-Vendor NMS Tier 2, HA/DR.
+
+---
+
+## 3. Vệ sinh bảo mật & Cổng dừng (PO Gate)
+
+- **Vệ sinh bảo mật:** Tuyệt đối **không** commit `.env`, mật khẩu, API key, shared secret RADIUS, token, khóa mã hóa, dữ liệu PII hoặc IP/MAC/VLAN/hostname/Serial nội bộ thật. Mọi bằng chứng và thay đổi liên quan phải qua checklist Redaction tại [06-lab-test-matrix-and-acceptance.md](./Planning/06-lab-test-matrix-and-acceptance.md) (§5.2).
+- **Cổng dừng (PO Gate):** **PO / Researcher** là reviewer duy nhất tại mọi cổng nghiệm thu Checkpoint, thay đổi ADR/phạm vi, `merge` vào `main` và gắn `tag` phát hành.

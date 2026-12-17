@@ -16,6 +16,10 @@ nginx/certs/lab-ca/
 nginx/certs/*.pem
 nginx/certs/*.key
 nginx/certs/*.crt
+infra/nginx/certs/lab-ca/
+infra/nginx/certs/*.pem
+infra/nginx/certs/*.key
+infra/nginx/certs/*.crt
 
 # Python & virtual environments
 __pycache__/
@@ -38,3 +42,11 @@ build/
 *.sqlite3
 logs/
 *.log
+
+# Admin UI (Next.js / Node.js)
+node_modules/
+.next/
+out/
+
+# Local sync artifacts
+.tmp.driveupload/

@@ -180,7 +180,7 @@ flowchart TB
 | Lớp | Vị trí | Quy tắc |
 | :--- | :--- | :--- |
 | **Lớp 1** | Cloud Portal / AP22 (pre-auth) | Chỉ mở DNS/DHCP, `TCP 443` tới `<lab-ip>` và `Allowed Domains` (Walled Garden) tối thiểu; **tắt Fail-Open/Bypass**. |
-| **Lớp 2** | Switch/Firewall/UFW sau AP | Guest VLAN **bị chặn** tới: mạng nội bộ, IP quản trị AP22, `CTIN-HCM-CORE` (uplink nội bộ), SSH `22`, PostgreSQL `5432`, RADIUS `1812/1813`. Chỉ cho phép `1812/1813` giữa `<ap22-mgmt-ip>` ↔ `<lab-ip>`. |
+| **Lớp 2** | Switch/Firewall/UFW sau AP | Guest VLAN **bị chặn** tới: mạng nội bộ, IP quản trị AP22, `<core-uplink>` (uplink nội bộ), SSH `22`, PostgreSQL `5432`, RADIUS `1812/1813`. Chỉ cho phép `1812/1813` giữa `<ap22-mgmt-ip>` ↔ `<lab-ip>`. |
 
 > Mọi giá trị cụ thể là placeholder; không đưa IP/VLAN/hostname nội bộ thật vào repo.
 
